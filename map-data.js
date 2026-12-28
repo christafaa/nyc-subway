@@ -1,7 +1,8 @@
-// Map data for the subway map app. Built 28 Dec 2026 from the MTA subway schedule (fall 2026 timetable, valid to 15 May 2027).
+// Map data for the subway map app, made by tools/build.sh from the MTA schedule for 1 Nov 2026 to 15 May 2027.
 // Positions are whole metres on a stretched layout that enlarges Manhattan; line and land shapes are stored as steps from the point before.
 window.MAP={
 feed:"MTA schedule, 1 Nov 2026 to 15 May 2027",
+holidays:["20261126", "20261225", "20270101", "20270118", "20270215"],
 proj:{"lon0":-73.979,"lat0":40.742,"kx":84357.494,"ky":111050,"R":10000.0,"t0":29.0,"t1":12.0,"Rt":14000.0},
 // id: [colour, group, name, when it runs]
 routes:{
