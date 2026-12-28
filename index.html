@@ -35,12 +35,11 @@ canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;outlin
 <canvas id="cv" tabindex="0" role="application" aria-label="Subway map. Drag to move. Use plus and minus to zoom. The line status button lists every line."></canvas>
 
 <style>
-#top{position:absolute;top:calc(var(--sat) + 10px);left:calc(var(--sal) + 12px);right:calc(var(--sar) + 12px);display:flex;gap:7px;pointer-events:none}
+#top{position:absolute;top:calc(var(--sat) + 10px);left:calc(var(--sal) + 12px);right:calc(var(--sar) + 12px);display:flex;gap:8px;pointer-events:none}
 #top button{pointer-events:auto}
-.key{height:46px;min-width:45px;border:1px solid var(--edge);border-radius:8px;background:var(--panel);display:grid;place-items:center;font-weight:600;font-size:15px}
-#per{padding:0 11px}
+.key{height:46px;min-width:46px;border:1px solid var(--edge);border-radius:8px;background:var(--panel);display:grid;place-items:center;font-weight:600;font-size:15px}
+#per{padding:0 13px}
 #flag{display:flex;align-items:center;justify-content:center;gap:7px;padding:0 10px;margin-right:auto;font-size:18px;font-weight:700}
-@media (max-width:359px){#top{gap:5px}.key{min-width:39px}#per{padding:0 7px;font-size:14px}#flag{padding:0 7px;gap:5px}}
 #flag[aria-expanded=true]{background:var(--sign);color:#fff}#streets[aria-pressed=true]{background:var(--ink);color:var(--panel)}
 #card{position:absolute;top:calc(var(--sat) + 64px);left:calc(var(--sal) + 12px);right:calc(var(--sar) + 12px);max-width:420px;background:var(--sign);color:#fff;border:1px solid var(--edge);border-radius:8px;transform-origin:24px -30px;transition:transform .2s ease-out,opacity .15s ease-out}
 #card.off,.sheeted #card{transform:scale(.2);opacity:0;visibility:hidden;transition:transform .2s ease-in,opacity .2s ease-in,visibility 0s .2s}
@@ -52,8 +51,7 @@ canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;outlin
 <header id="top">
   <button class="key" id="flag" type="button" aria-controls="card"></button>
   <button class="key" id="per" type="button" aria-label="Choose weekday, weekend or late night map">Weekday</button>
-  <button class="key" id="streets" type="button" aria-pressed="false" aria-label="Streets" title="Streets"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="m12 3.5 9 5-9 5-9-5z"/><path d="m3.6 12.6 8.4 4.7 8.4-4.7M3.6 16.6l8.4 4.7 8.4-4.7"/></svg></button>
-  <button class="key" id="loc" type="button" aria-label="Show where I am" title="Show where I am" hidden><svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" aria-hidden="true"><path d="M19 3 3 9.8l6.7 2.5L12.2 19z"/></svg></button>
+  <button class="key" id="streets" type="button" aria-pressed="true" aria-label="Streets" title="Streets"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="m12 3.5 9 5-9 5-9-5z"/><path d="m3.6 12.6 8.4 4.7 8.4-4.7M3.6 16.6l8.4 4.7 8.4-4.7"/></svg></button>
   <button class="key" id="gear" type="button" aria-label="Settings" title="Settings"><svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M3 6h9M17 6h2M3 16h2M10 16h9"/><circle cx="14.5" cy="6" r="2.5"/><circle cx="7.5" cy="16" r="2.5"/></svg></button>
 </header>
 <i id="foot"></i>
@@ -120,9 +118,9 @@ const still=matchMedia('(prefers-reduced-motion:reduce)');
 const FRAMED=(()=>{try{return window.top!==window}catch{return true}})();
 const KEY='subway.v1';
 let saved={};try{saved=JSON.parse(localStorage.getItem(KEY))||{}}catch{}
-const opt={mine:Array.isArray(saved.mine)?saved.mine.filter(r=>R[r]):[],flip:!!saved.flip,per:['day','wknd','night'].includes(saved.per)?saved.per:'auto',stored:!!saved.stored,fold:!!saved.fold,streets:!!saved.streets};
+const opt={mine:Array.isArray(saved.mine)?saved.mine.filter(r=>R[r]):[],flip:!!saved.flip,per:['day','wknd','night'].includes(saved.per)?saved.per:'auto',stored:!!saved.stored,fold:!!saved.fold,streets:saved.v>1?!!saved.streets:true};   // streets are on until you switch them off (before v 2 they started off)
 try{localStorage.removeItem(KEY+'.alerts')}catch{}
-let saveTimer;const save=()=>{clearTimeout(saveTimer);saveTimer=setTimeout(()=>{try{localStorage.setItem(KEY,JSON.stringify({...opt,at:{x:cam.x,y:cam.y,k:cam.k}}))}catch{}},400)};
+let saveTimer;const save=()=>{clearTimeout(saveTimer);saveTimer=setTimeout(()=>{try{localStorage.setItem(KEY,JSON.stringify({...opt,v:2,at:{x:cam.x,y:cam.y,k:cam.k}}))}catch{}},400)};
 
 /* ---------- New York time and which map applies ---------- */
 const TZ='America/New_York',nyParts=new Intl.DateTimeFormat('en-US',{timeZone:TZ,weekday:'short',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',hour12:false});
@@ -135,9 +133,6 @@ const hm=new Intl.DateTimeFormat('en-US',{timeZone:TZ,hour:'numeric',minute:'2-d
 const when=(s,now=Date.now()/1000)=>{const t=s*1000,a=ny(t),b=ny(now*1000);return a.ymd===b.ymd?hm.format(t):Math.abs(s-now)<6*86400?dhm.format(t):md.format(t)};
 
 /* ---------- map geometry ---------- */
-const P=M.proj;
-const TILT=(P.tilt||0)*Math.PI/180,TC=Math.cos(TILT),TS=Math.sin(TILT);
-function toWorld(lon,lat){const e=(lon-P.lon0)*P.kx,n=(lat-P.lat0)*P.ky;return[e*TC-n*TS,-(e*TS+n*TC)]}         // same as tools/map/proj.py
 function steps(a){const n=a.length/2,x=new Array(n),y=new Array(n);let u=0,v=0;for(let i=0;i<n;i++){x[i]=u+=a[2*i];y[i]=v+=a[2*i+1]}return{x,y,n}}
 function thin(x,y,tol){                                                  // keep only the points a given zoom can show
   const n=x.length,keep=new Uint8Array(n);keep[0]=keep[n-1]=1;const st=[[0,n-1]];
@@ -174,7 +169,7 @@ function net(p){
 
 /* ---------- camera ---------- */
 const cv=$('#cv'),cx=cv.getContext('2d'),K0=.02,zoomOf=k=>Math.log2(k/K0);
-let W=0,H=0,DPR=1,dirty=true,anim=null,focus=null,sel=null,me=null,ring=null;
+let W=0,H=0,DPR=1,dirty=true,anim=null,focus=null,sel=null,ring=null;
 const cam={x:0,y:0,k:.07};
 const sxy=(x,y)=>[(x-cam.x)*cam.k+W/2,(y-cam.y)*cam.k+H/2];
 const xs=M.groups.map(g=>g[0]),ys=M.groups.map(g=>g[1]),BOX=[Math.min(...xs),Math.min(...ys),Math.max(...xs),Math.max(...ys)],EDGE={l:50,r:20,t:24,b:36};   // every stop is inside BOX, and names and logos fit in EDGE
@@ -219,10 +214,10 @@ const LAND={outer:area(M.land.outer),city:area(M.land.city),parks:area(M.land.pa
 
 /* ---------- streets: a layer to switch on under the subway ---------- */
 const TILE=1500,roads={state:'',tiles:new Map(),lines:[],names:[],steps:new Map()};   // state: '' not asked for, loading, ready
-function loadStreets(){                                                  // only fetched once someone wants it; the phone keeps a copy with the rest of the app
+function loadStreets(){                                                  // fetched after the map itself is up; the phone keeps a copy with the rest of the app
   if(roads.state)return;roads.state='loading';const s=document.createElement('script');s.src='streets.js';
   s.onload=()=>{unpack(window.STREETS);delete window.STREETS;roads.state='ready';dirty=true};
-  s.onerror=()=>{s.remove();roads.state='';showStreets(false);tell('The streets have not been saved on this phone yet. Try again when you have a connection.')};document.head.append(s)}
+  s.onerror=()=>{s.remove();roads.state='';if(!roads.told){roads.told=true;tell('Streets will show up when you have a connection.')}setTimeout(()=>opt.streets&&loadStreets(),15000)};document.head.append(s)}
 function unpack({names,lines}){                                          // the reverse of enc() in tools/map/streets.py
   roads.names=names;
   lines.forEach((s,c)=>{let i=0,x=0,y=0,name=0;const num=()=>{for(let v=0,b=0;;b+=5){const q=s.charCodeAt(i++);if(q>90)v|=((q===124?92:q)-91)<<b;else{v|=(q-48)<<b;return v&1?-(v+1>>1):v>>1}}};
@@ -273,17 +268,17 @@ function drawStreetNames(N,lay,k,z,ox,oy,busy){                               //
   cx.textAlign='center';cx.textBaseline='alphabetic';cx.lineJoin='round';cx.lineWidth=2.4;cx.strokeStyle=z>2.9?C_.road[1]:C_.ground;cx.fillStyle=C_.street;const q=DPR;let font='';
   for(const key of keys)for(const[t,x,y,dx,dy,a,f,fs]of from.done.get(key)||NONE){const px=x*k+ox+dx,py=y*k+oy+dy;if(px<-90||py<-90||px>W+90||py>H+90)continue;const c=Math.cos(a)*q,n=Math.sin(a)*q;cx.setTransform(c,n,-n,c,px*q,py*q);if(f!==font)cx.font=font=f;cx.strokeText(t,0,fs*.35);cx.fillText(t,0,fs*.35)}
   cx.setTransform(q,0,0,q,0,0);return more}
-function showStreets(v){opt.streets=v;save();$('#streets').setAttribute('aria-pressed',v);if(v)loadStreets();else settle();dirty=true}
+function showStreets(v){opt.streets=v;save();$('#streets').setAttribute('aria-pressed',v);if(v)loadStreets();else if(lastFrame)settle();dirty=true}
 
 /* ---------- the ground: water, land and streets, painted once on a bigger sheet that slides along while you move ---------- */
 const under=document.createElement('canvas'),gx=under.getContext('2d',{alpha:false});let held=null,rush=0;   // rush: a trackpad is still scrolling until then
 function ground(k,z,busy){
-  const q=DPR,town=opt.streets&&roads.state==='ready',u=held?k/held.k:0,dx=held?(held.x-cam.x)*k:0,dy=held?(held.y-cam.y)*k:0,far=busy?1:.5,ok=held&&held.town===town&&held.C_===C_&&held.q===q&&held.W===W&&held.H===H&&(busy?u>.7&&u<1.45:u===1);
+  const q=DPR,on=opt.streets,town=on&&roads.state==='ready',u=held?k/held.k:0,dx=held?(held.x-cam.x)*k:0,dy=held?(held.y-cam.y)*k:0,far=busy?1:.5,ok=held&&held.town===town&&held.on===on&&held.C_===C_&&held.q===q&&held.W===W&&held.H===H&&(busy?u>.7&&u<1.45:u===1);
   if(!ok||Math.abs(dx)>(held.w*u-W)/2*far+.5||Math.abs(dy)>(held.h*u-H)/2*far+.5){   // stretch it a little while zooming, paint it afresh when you stop
     const more=clamp((13e6/(W*H*q*q)-1)/1.24),pw=Math.round(W*q*(1+.6*more)),ph=Math.round(H*q*(1+.4*more)),w=pw/q,h=ph/q,ox=w/2-cam.x*k,oy=h/2-cam.y*k;if(under.width!==pw||under.height!==ph){under.width=pw;under.height=ph}
     gx.setTransform(q,0,0,q,0,0);gx.globalAlpha=1;gx.fillStyle=C_.water;gx.fillRect(0,0,w,h);gx.setTransform(q*k,0,0,q*k,q*ox,q*oy);
-    gx.fillStyle=C_.outer;gx.fill(LAND.outer);gx.fillStyle=town?C_.ground:C_.land;gx.fill(LAND.city);gx.fillStyle=C_.park;gx.fill(LAND.parks);gx.fillStyle=C_.air;gx.fill(LAND.air);if(town)drawStreets(gx,k,z,ox,oy,w,h);
-    held={k,x:cam.x,y:cam.y,w,h,q,W,H,C_,town}}
+    gx.fillStyle=C_.outer;gx.fill(LAND.outer);gx.fillStyle=on?C_.ground:C_.land;gx.fill(LAND.city);gx.fillStyle=C_.park;gx.fill(LAND.parks);gx.fillStyle=C_.air;gx.fill(LAND.air);if(town)drawStreets(gx,k,z,ox,oy,w,h);
+    held={k,x:cam.x,y:cam.y,w,h,q,W,H,C_,on,town}}
   const n=k/held.k,x=(W/2+(held.x-cam.x)*k-held.w*n/2)*q,y=(H/2+(held.y-cam.y)*k-held.h*n/2)*q;cx.setTransform(1,0,0,1,0,0);cx.globalAlpha=1;
   if(n===1)cx.drawImage(under,Math.round(x),Math.round(y));else cx.drawImage(under,x,y,held.w*n*q,held.h*n*q);return town}
 
@@ -510,9 +505,8 @@ function draw(now){
     if(after){font='';const w=measure(l.ls[l.ls.length-1],l.f),x0=from(l.ls.length-1);let bx=(l.al==='l'?x0+w:l.al==='r'?x0:x0+w/2)+3;for(const t of l.bl)bx+=drawBullet(bx,y-l.fs*.62-l.bd/2,l.bd,t,edge)+1.5}
     else if(l.bl.length){font='';const al=cx.textAlign;y+=1;const per=perRow(l.bl.length);for(let i=0;i<l.bl.length;i+=per){const row=l.bl.slice(i,i+per),w=row.length*(l.bd+1.5)-1.5;let bx=al==='center'?tx-w/2:al==='right'?tx-w:x;for(const t of row)bx+=drawBullet(bx,y+1,l.bd,t,edge)+1.5;y+=l.bd+2}}}
   cx.globalAlpha=1;
-  // selected station, your position, zoom ring
+  // selected station, zoom ring
   if(sel)for(const m of N.byGroup.get(sel)||[]){const s=spots.get(m)||spot(S,m,ox,oy);cx.beginPath();cx.moveTo(s[0],s[1]);cx.lineTo(s[2]+.01,s[3]);cx.strokeStyle='#2f7de1';cx.lineWidth=2*r+11;cx.globalAlpha=.35;cx.stroke();cx.globalAlpha=1;cx.lineWidth=2*r+5;cx.stroke();cx.strokeStyle='#fff';cx.lineWidth=2*r;cx.stroke()}
-  if(me){const x=me.x*k+ox,y=me.y*k+oy;cx.beginPath();cx.arc(x,y,Math.max(12,me.r*k),0,7);cx.fillStyle='#2f7de133';cx.fill();cx.beginPath();cx.arc(x,y,7,0,7);cx.fillStyle='#2f7de1';cx.strokeStyle='#fff';cx.lineWidth=3;cx.stroke();cx.fill()}
   if(ring){cx.beginPath();cx.arc(ring.x,ring.y,ring.r,0,7);cx.strokeStyle='#fff';cx.lineWidth=5;cx.globalAlpha=.8;cx.stroke();cx.strokeStyle='#2f7de1';cx.lineWidth=2.5;cx.globalAlpha=1;cx.stroke()}
   lastFrame=now;return moving||more}
 function frame(now){
@@ -680,7 +674,7 @@ function openSettings(what){
   const render=again=>show(what==='per'?'Which map':'Settings','',
     (what==='per'?'':`<h3>One-finger zoom</h3><p class="mute">Double-tap and hold, then slide.</p><div role="radiogroup" aria-label="One-finger zoom">${o('flip',0,'Slide down to zoom in',!opt.flip)}${o('flip',1,'Slide up to zoom in',opt.flip)}</div><h3>Which map</h3>`)+
     `<div role="radiogroup" aria-label="Which map">${o('per','auto',`Automatic (now ${PER[autoPeriod()].toLowerCase()})`,opt.per==='auto')}${o('per','day','Weekday, 6 AM to 11 PM',opt.per==='day')}${o('per','wknd','Weekend, 6 AM to 11 PM',opt.per==='wknd')}${o('per','night','Late night, 11 PM to 6 AM',opt.per==='night')}</div>`+
-    (what==='per'?'':`<h3>On the map</h3><div class="key2"><svg width="56" height="16" aria-hidden="true"><path d="M8 8h40" stroke="#141414" stroke-width="13" stroke-linecap="round"/><path d="M8 8h40" stroke="#fff" stroke-width="9" stroke-linecap="round"/></svg>Joined stations: free transfer</div>${offlineCopy?`<h3>Offline use</h3><p class="mute">${offlineCopy==='saved'?'The map is saved on this phone and opens with no connection. Alerts are hidden until you are back online.':'The map is not saved yet. Open the app again while you have a connection.'}</p>`:''}<p class="mute">Lines and stops from the ${esc(M.feed)}. Alerts from the MTA. Streets from NYC Open Data. This is a personal project, not an MTA app.</p>`),again);
+    (what==='per'?'':`<h3>On the map</h3><div class="key2"><svg width="56" height="16" aria-hidden="true"><path d="M8 8h40" stroke="#141414" stroke-width="13" stroke-linecap="round"/><path d="M8 8h40" stroke="#fff" stroke-width="9" stroke-linecap="round"/></svg>Joined stations: free transfer</div>${offlineCopy?`<h3>Offline use</h3><p class="mute">${offlineCopy==='saved'?'The map is saved on this phone and opens with no connection. Alerts are hidden until you are back online.':'The map is not saved yet. Open the app again while you have a connection.'}</p>`:''}<p class="mute">Lines and stops from the ${esc(M.feed)}. Alerts from the MTA. Streets from NYC Open Data. This is not an MTA app.</p>`),again);
   render();view=()=>render(true);dirty=true}
 $('#x').onclick=closeSheet;$('#bar').onclick=openBoard;$('#fold').onclick=()=>fold(true);$('#flag').onclick=()=>{if(document.body.classList.contains('sheeted')){closeSheet();fold(false)}else fold(!opt.fold)};$('#streets').onclick=()=>showStreets(!opt.streets);$('#gear').onclick=()=>openSettings();$('#per').onclick=()=>openSettings('per');
 $('#in').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
@@ -694,9 +688,7 @@ addEventListener('keydown',e=>{if(e.key==='Escape')closeSheet()});
 let toastTimer;function toast(a){const t=$('#toast'),rs=byOrder(Object.keys(a.lines));t.innerHTML=`<b>${esc(title(a.type))}</b>${withBullets(a.head)}`;t.hidden=false;t.onclick=()=>{t.hidden=true;openLine(rs.find(r=>opt.mine.includes(r))||rs[0])};clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.hidden=true,12000)}
 let tellTimer;function tell(t){const h=$('#msg');h.textContent=t;h.hidden=false;clearTimeout(tellTimer);tellTimer=setTimeout(()=>h.hidden=true,6000)}
 
-/* ---------- where am I (only when the app has its own address) ---------- */
-if(!FRAMED&&navigator.geolocation){const b=$('#loc');b.hidden=false;let id=null;b.onclick=()=>{let first=true;if(id!==null)navigator.geolocation.clearWatch(id);
-  id=navigator.geolocation.watchPosition(p=>{const[x,y]=toWorld(p.coords.longitude,p.coords.latitude);me={x,y,r:p.coords.accuracy*.8};dirty=true;if(first){first=false;fly(x,y,Math.max(cam.k,.12))}},()=>{if(!me)tell('Location is off for this app. You can turn it on in iPhone Settings.')},{enableHighAccuracy:true,maximumAge:10000,timeout:20000})}}
+/* ---------- the copy that works offline ---------- */
 let offlineCopy='';                                                    // '', saved or missing
 if(!FRAMED&&'serviceWorker'in navigator&&window.isSecureContext){
   const sw=navigator.serviceWorker,had=!!sw.controller;let seen=performance.now(),used=false,asked=0;
@@ -715,7 +707,7 @@ if(!FRAMED&&'serviceWorker'in navigator&&window.isSecureContext){
 theme();new ResizeObserver(()=>{const w=W,h=H;resize();if(w!==W||h!==H){drawBar();reach();keepIn();warm()}}).observe(document.body);resize();
 shownPer=period();$('#per').textContent=PER[shownPer];drawBar();
 {const v=saved.at,ok=v&&isFinite(v.x)&&isFinite(v.y)&&isFinite(v.k);if(ok)Object.assign(cam,{x:v.x,y:v.y,k:v.k});else{const r=room();cam.k=clamp(W/6000,.058,.11);cam.x=-500+(r.r-r.l)/2/cam.k;cam.y=700+(r.b-r.t)/2/cam.k}if(W){reach();keepIn()}}   // first open: Manhattan and downtown Brooklyn
-if(opt.streets)showStreets(true);requestAnimationFrame(frame);poll();warm();
+showStreets(opt.streets);requestAnimationFrame(frame);poll();warm();
 window.subway={cam,status,readFeed,apply,opt,net,layout,stepOf,spread,spot,roads};               // handy in the browser console
 }
 </script>

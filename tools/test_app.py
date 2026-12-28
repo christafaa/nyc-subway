@@ -114,7 +114,7 @@ def main():
         def out_far():
             reset(.001); page.evaluate("document.querySelector('#cv').dispatchEvent(new WheelEvent('wheel',{deltaY:900,clientX:200,clientY:350,bubbles:true,cancelable:true}))"); wait(900)
             return page.evaluate("""(()=>{const c=subway.cam,N=subway.net('day'),S=subway.spread(N,c.k),l=subway.layout(N,subway.stepOf(S.z)),ox=innerWidth/2-c.x*c.k,oy=innerHeight/2-c.y*c.k;
-                const seen=q=>{const e=document.querySelector(q),r=e.getBoundingClientRect();return getComputedStyle(e).visibility==='hidden'||!r.width?[]:[[r.left,r.top,r.right,r.bottom]]},shut=['#flag','#per','#streets','#loc','#gear','#card'].flatMap(seen);
+                const seen=q=>{const e=document.querySelector(q),r=e.getBoundingClientRect();return getComputedStyle(e).visibility==='hidden'||!r.width?[]:[[r.left,r.top,r.right,r.bottom]]},shut=['#flag','#per','#streets','#gear','#card'].flatMap(seen);
                 const at=(m,i,w,h)=>{const s=subway.spot(S,m,ox,oy),x=(s[0]+s[2])/2+i.dx,y=(s[1]+s[3])/2+i.dy;return[x,y,x+w,y+h]};
                 const stops=window.MAP.groups.map(g=>{const x=g[0]*c.k+ox,y=g[1]*c.k+oy;return[x-3,y-3,x+3,y+3]}),all=[...stops,...l.labels.map(n=>at(n.m,n,n.w,n.h)),...l.ends.map(e=>at(e.m,e,e.w,e.d))];
                 const lost=all.filter(b=>b[0]<0||b[1]<0||b[2]>innerWidth||b[3]>innerHeight||shut.some(r=>b[0]<r[2]&&b[2]>r[0]&&b[1]<r[3]&&b[3]>r[1])).length,low=i=>Math.min(...all.map(b=>b[i])),high=i=>Math.max(...all.map(b=>b[i]));
@@ -142,17 +142,22 @@ def main():
         # streets
         on = lambda: page.evaluate("[document.querySelector('#streets').getAttribute('aria-pressed')==='true',subway.roads.state]")
         far_in = lambda: (page.evaluate("Object.assign(subway.cam,{x:-700,y:300,k:9});document.querySelector('#cv').dispatchEvent(new WheelEvent('wheel',{deltaY:-9,clientX:200,clientY:400,bubbles:true,cancelable:true}))"), wait(500), round(zoom(), 2))[2]
-        check('streets start switched off, and are not even fetched', on() == [False, '']); a = far_in()
-        page.click('#streets'); page.wait_for_function("subway.roads.state==='ready'"); check('one tap shows the streets, and lets you zoom in closer', on() == [True, 'ready'] and far_in() > a * 2, [a, far_in()])
+        check('streets are on from the start', on() == [True, 'ready']); a = far_in()
+        page.click('#streets'); wait(500); b = far_in(); check('one tap hides them', not on()[0] and b < a / 2, [a, b])
+        wait(500); page.reload(); wait(1500); check('and they stay hidden next time', on() == [False, '']); page.click('#streets'); page.wait_for_function("subway.roads.state==='ready'")
         reset(.3, -700, 300); wait(600); found = page.evaluate("[...new Set([...subway.roads.last.done.values()].flat().map(n=>n[0]))]")
         check('street names appear', {'W 23 St', 'E 23 St', '5 Av', 'Broadway', 'Park Av S'} <= set(found), f'{len(found)} names')
         crash = page.evaluate("""()=>{let bad=0;for(const k of[.1,.2,.3,.6]){const N=subway.net('day'),l=subway.layout(N,subway.stepOf(Math.log2(k/.02))),S=subway.spread(N,l.k),B=l.labels.map(n=>{const q=subway.spot(S,n.m,0,0),x=(q[0]+q[2])/2+n.dx,y=(q[1]+q[3])/2+n.dy;return[x,y,x+n.w,y+n.h]});
             const s=subway.roads.steps.get('day'+l.step);if(s)for(const t of s.done.values())for(const[,x,y,dx,dy]of t){const a=x*l.k+dx,b=y*l.k+dy;if(B.some(r=>a>r[0]&&a<r[2]&&b>r[1]&&b<r[3]))bad++}}return bad}"""); check('they stay off the station names', crash == 0, crash)
-        wait(500); page.reload(); wait(2500); check('the choice is remembered', on() == [True, 'ready'])
+        wait(500); page.reload(); wait(2500); check('switched back on, they stay on', on() == [True, 'ready'])
+        page.evaluate("localStorage.setItem('subway.v1',JSON.stringify({mine:['L'],streets:false}))"); page.reload(); wait(2500)
+        check('a phone that had the app before streets were the default gets them too', on() == [True, 'ready'] and page.evaluate('subway.opt.mine.join()') == 'L'); page.evaluate("subway.opt.mine.length=0")
         # the delay card folds into the icon and stays that way
         page.click('#fold'); wait(400); hidden = lambda: page.evaluate("getComputedStyle(document.querySelector('#card')).visibility==='hidden'")
         top = page.evaluate("document.querySelector('#flag').getBoundingClientRect().top"); check('the card folds into an icon at the top', hidden() and top < 60 and page.inner_text('#flag').strip() == '6', page.inner_text('#flag').strip())
         wait(500); page.reload(); wait(1500); check('and stays folded next time', hidden()); page.click('#flag'); wait(400); check('tapping the icon brings it back', not hidden())
+        page.click('#gear'); text = page.inner_text('#in'); page.click('#x'); wait(300); check('settings only say it is not an MTA app', 'This is not an MTA app.' in text and 'personal' not in text)
+        check('no location button, and location is never asked for', page.locator('#loc').count() == 0 and 'geolocation' not in page.content())
         check('no search box and no zoom note', page.locator('input').count() == 0 and 'ouble-tap' not in page.inner_text('body'))
         check('no Staten Island Railway or PATH', page.evaluate("!('SI' in window.MAP.routes)&&!window.MAP.path.lines.length&&!window.MAP.boroughs.some(b=>/Staten/.test(b[0]))"))
         x, y = page.evaluate("(()=>{const m=subway.net('day').marks.find(m=>m.stops.includes('635'));return[m.c.x[m.v],m.c.y[m.v]]})()")

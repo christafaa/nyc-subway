@@ -14,7 +14,7 @@ pip install numpy shapely pyproj rdata
 
 Then run `python3 tools/stamp.py`, test the app, and commit `map-data.js`, `streets.js` and `sw.js`. The dates shown in settings and the holiday timetable update by themselves.
 
-Hand-placed names (neighborhoods, boroughs, water) are at the top of `map/emit.py`.
+Hand-placed names (neighborhoods, boroughs, water) are at the top of `map/emit.py`. The build stops if a station would be drawn more than 15 meters from the position the MTA gives.
 
 ## Test
 

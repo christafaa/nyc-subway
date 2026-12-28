@@ -72,6 +72,10 @@ for per in('day','wknd','night'):
             if not got: print('uncovered',per,needs); break
             needs-=got; rr=[r for r in ch[i]['o'] if r in rs]
             marks.append([cxi[cx],i,j,rr,sorted(ss)]); forced[i].add(j)
+    # every dot has to sit where the MTA says the station is
+    off=sorted(((dist(ch[i]['w'][j],w(POS[s])),stopname[s],s) for _,i,j,_,ss in marks for s in ss),reverse=True)
+    assert off[0][0]<15,('drawn too far from the MTA position',off[:5])
+    print(per,'stations are within',round(off[0][0],1),'m of the MTA position')
     # merge marks of one complex on the same chain vertex
     leaf=defaultdict(set)
     for r,l in sq.items():
