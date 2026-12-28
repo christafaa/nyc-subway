@@ -1,14 +1,29 @@
 # NYC subway map
 
-A New York City subway map for iPhone that runs as a web app. It has one-finger zoom, live MTA line status and the streets above the trains, and it opens with no signal.
+A New York City subway map for iPhone and Android that runs as a web app. It has one-finger zoom, live MTA line status and the streets above the trains, and it opens with no signal.
 
 **Open it:** https://christafaa.github.io/nyc-subway/
 
-## Add it to an iPhone
+## Add it to your phone
 
-1. Open the address above in Safari.
-2. Tap Share, then Add to Home Screen. Keep Open as Web App on.
-3. Open it once from the new icon while you're online, and wait for "Map saved on this phone."
+Open the address above on the phone, then follow the steps for your browser.
+
+### iPhone
+
+- **Safari:** tap Share, then Add to Home Screen. Keep Open as Web App on, then tap Add.
+- **Chrome:** tap the Share icon in the address bar, then Add to Home Screen, then Add. This needs iOS 16.4 or later.
+
+### Android
+
+- **Chrome** (Pixel and most other phones): tap the three dots, then Add to Home screen, then Install.
+- **Samsung Internet** (Galaxy phones): tap the menu with three lines, then Add page to, then Home screen.
+- **Firefox:** tap the three dots, then Install. Some versions call it Add to Home screen.
+
+Button names can differ a little between versions.
+
+### Then, on any phone
+
+Open it once from the new icon while you're online, and wait for "Map saved on this phone." After that it opens with no signal.
 
 ## What it does
 
