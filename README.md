@@ -25,6 +25,7 @@ There is no server, no key and no tracking. Your lines and settings stay on your
 - `map-data.js`: lines, stations and land shapes
 - `sw.js`: keeps a copy of the app on the phone
 - `manifest.webmanifest` and `icon-*.png`: the Home Screen name and icon
+- `tools/`: scripts that refresh the map data and test the app
 
 Phones pick up a pushed change by themselves, usually the second time the app is opened.
 
