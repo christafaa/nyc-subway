@@ -70,7 +70,7 @@ def main():
             if net['mode'] == 'up': route.fulfill(status=200, content_type='application/json', headers={'access-control-allow-origin': '*'}, body=json.dumps(feed(net['extra'])))
             elif net['mode'] == 'bad': route.fulfill(status=500, body='')
             else: route.abort()
-        page.add_init_script("window.dashes=0;const p=CanvasRenderingContext2D.prototype,f=p.setLineDash;p.setLineDash=function(a){if(a.length)window.dashes++;return f.call(this,a)}")
+        page.add_init_script("window.dashes=0;const p=CanvasRenderingContext2D.prototype,f=p.setLineDash;p.setLineDash=function(a){if(a.length)window.dashes++;return f.call(this,a)};window.flashed=0;(function look(){const e=document.querySelector('#card');if(e&&getComputedStyle(e).visibility==='visible')window.flashed++;if(performance.now()<1200)requestAnimationFrame(look)})()")
         page.route(FEED, answer)
         page.goto('http://127.0.0.1:8123/index.html'); page.wait_for_timeout(2500)
         cdp = ctx.new_cdp_session(page)
@@ -164,7 +164,7 @@ def main():
         # the delay card starts as an icon every time
         hidden = lambda: page.evaluate("getComputedStyle(document.querySelector('#card')).visibility==='hidden'")
         top = page.evaluate("document.querySelector('#flag').getBoundingClientRect().top"); check('delays start minimized, as an icon at the top', hidden() and top < 60 and page.inner_text('#flag').strip() == '6', page.inner_text('#flag').strip())
-        page.click('#flag'); wait(900); check('tapping the icon opens the card', not hidden()); page.reload(); wait(1500); check('and it is minimized again next time', hidden())
+        page.click('#flag'); wait(900); check('tapping the icon opens the card', not hidden()); page.reload(); wait(1500); check('and it is minimized again next time, without a flash of the card', hidden() and page.evaluate('window.flashed') == 0, page.evaluate('window.flashed'))
         page.click('#flag'); wait(400); page.click('#fold'); wait(400); check('the arrow minimizes it too', hidden())
         # light or dark: whatever the phone is set to, until you choose
         look = lambda: page.evaluate("""(()=>{const c=document.querySelector('#cv'),d=c.getContext('2d').getImageData(0,0,c.width,c.height).data;let s=0,n=0;for(let i=0;i<d.length;i+=4000){s+=d[i]+d[i+1]+d[i+2];n+=3}
