@@ -208,8 +208,8 @@ function resize(){const b=cv.getBoundingClientRect();if(!b.width||!b.height)retu
 
 /* ---------- colours ---------- */
 const PALETTE={
-  light:{water:'#b9dfea',outer:'#e3e4dd',land:'#fbfbf7',park:'#cfe6bf',air:'#e6e6e0',ink:'#141414',halo:'#fbfbf7',hood:'#8a8b82',boro:'#6f7068',wtext:'#4b8296',ground:'#f3f2ec',kerb:'#cbcac0',road:['#ffe2a0','#fff'],thin:['#e3bd72','#c6c5ba','#dad9d0','#dad9d0'],street:'#66655c'},
-  dark:{water:'#0b2a35',outer:'#1d2021',land:'#282b2c',park:'#25402c',air:'#34383a',ink:'#f4f4f1',halo:'#1d2021',hood:'#8d918f',boro:'#a3a7a5',wtext:'#5f97ab',ground:'#25282a',kerb:'#16181a',road:['#6d5c35','#42474a'],thin:['#7d6a3f','#4e5456','#3a3f41','#3a3f41'],street:'#aab0ae'}};
+  light:{water:'#b9dfea',outer:'#e3e4dd',land:'#fbfbf7',park:'#cfe6bf',air:'#e6e6e0',ink:'#141414',halo:'#fbfbf7',hood:'#8a8b82',boro:'#6f7068',wtext:'#4b8296',ground:'#f3f2ec',kerb:'#cbcac0',road:['#d8d8d1','#fff'],thin:['#bdbdb5','#c6c5ba','#dad9d0','#dad9d0'],street:'#66655c'},
+  dark:{water:'#0b2a35',outer:'#1d2021',land:'#282b2c',park:'#25402c',air:'#34383a',ink:'#f4f4f1',halo:'#1d2021',hood:'#8d918f',boro:'#a3a7a5',wtext:'#5f97ab',ground:'#25282a',kerb:'#16181a',road:['#5b6164','#42474a'],thin:['#61676a','#4e5456','#3a3f41','#3a3f41'],street:'#aab0ae'}};
 const LIFT={JZ:1};let C_=PALETTE.light;
 const sysDark=matchMedia('(prefers-color-scheme:dark)');
 function theme(){                                                        // your choice in settings, or else whatever the phone is set to
