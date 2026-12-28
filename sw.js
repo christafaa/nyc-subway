@@ -3,7 +3,7 @@
 //
 // tools/stamp.py changes NAME whenever the app changes. The phone then downloads the whole new
 // version in the background, all files together, and index.html switches to it when it is ready.
-const NAME = 'subway-map-e40e51ca01';
+const NAME = 'subway-map-662259bcdb';
 const FILES = ['./', 'index.html', 'map-data.js', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', e => {

@@ -16,7 +16,7 @@
 :root{color-scheme:light dark;
 --ink:light-dark(#141414,#f1f1ef);--mute:light-dark(#5c5c5a,#a8aaa9);--panel:light-dark(#fff,#1b1c1d);--rule:light-dark(#dededa,#3a3c3d);--soft:light-dark(#f0f0ec,#292b2c);
 --sign:#141414;--edge:light-dark(#141414,#4a4c4d);--bad:light-dark(#c8102e,#ff6a5e);--warn:light-dark(#9a5b00,#ffc940);--go:light-dark(#00713a,#4fcf8b);
---sat:env(safe-area-inset-top,0px);--sab:env(safe-area-inset-bottom,0px);--sal:env(safe-area-inset-left,0px)}
+--sat:env(safe-area-inset-top,0px);--sab:env(safe-area-inset-bottom,0px);--sal:env(safe-area-inset-left,0px);--sar:env(safe-area-inset-right,0px)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *,*::before,*::after{box-sizing:border-box}*{min-width:0;-webkit-tap-highlight-color:transparent}
 html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none;background:light-dark(#b9dfea,#0b2a35)}
@@ -35,31 +35,40 @@ canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;outlin
 <canvas id="cv" tabindex="0" role="application" aria-label="Subway map. Drag to move. Use plus and minus to zoom. The line status button lists every line."></canvas>
 
 <style>
-#top{position:absolute;top:calc(var(--sat) + 10px);left:calc(var(--sal) + 12px);display:grid;grid-template-columns:auto auto;gap:8px;justify-items:start;pointer-events:none}
+#top{position:absolute;top:calc(var(--sat) + 10px);left:calc(var(--sal) + 12px);right:calc(var(--sar) + 12px);display:flex;gap:8px;pointer-events:none}
 #top button{pointer-events:auto}
 .key{height:46px;min-width:46px;border:1px solid var(--edge);border-radius:8px;background:var(--panel);display:grid;place-items:center;font-weight:600;font-size:15px}
-#per{padding:0 13px}#loc{grid-column:1}
+#per{padding:0 13px}
+#flag{display:flex;align-items:center;justify-content:center;gap:7px;padding:0 10px;margin-right:auto;font-size:18px;font-weight:700}
+#flag[aria-expanded=true]{background:var(--sign);color:#fff}
+#card{position:absolute;top:calc(var(--sat) + 64px);left:calc(var(--sal) + 12px);right:calc(var(--sar) + 12px);max-width:420px;background:var(--sign);color:#fff;border:1px solid var(--edge);border-radius:8px;transform-origin:24px -30px;transition:transform .2s ease-out,opacity .15s ease-out}
+#card.off,.sheeted #card{transform:scale(.2);opacity:0;visibility:hidden;transition:transform .2s ease-in,opacity .2s ease-in,visibility 0s .2s}
+#bar{display:block;width:100%;border-radius:8px;padding:17px 14px 12px;text-align:start}
+#fold{position:absolute;right:0;bottom:0;width:58px;height:44px;display:grid;place-items:end;padding:0 10px 9px}
+#fold svg{display:block;width:34px;height:24px;border-radius:6px;background:#383a3b}
+#foot{position:absolute;left:0;bottom:0;height:var(--sab)}
 </style>
 <header id="top">
+  <button class="key" id="flag" type="button" aria-controls="card"></button>
   <button class="key" id="per" type="button" aria-label="Choose weekday, weekend or late night map">Weekday</button>
-  <button class="key" id="gear" type="button" aria-label="Settings"><svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M3 6h9M17 6h2M3 16h2M10 16h9"/><circle cx="14.5" cy="6" r="2.5"/><circle cx="7.5" cy="16" r="2.5"/></svg></button>
   <button class="key" id="loc" type="button" aria-label="Show where I am" hidden><svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" aria-hidden="true"><path d="M19 3 3 9.8l6.7 2.5L12.2 19z"/></svg></button>
+  <button class="key" id="gear" type="button" aria-label="Settings"><svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M3 6h9M17 6h2M3 16h2M10 16h9"/><circle cx="14.5" cy="6" r="2.5"/><circle cx="7.5" cy="16" r="2.5"/></svg></button>
 </header>
+<i id="foot"></i>
 
 <style>
-#msg{margin:0;position:absolute;left:50%;transform:translateX(-50%);bottom:calc(var(--sab) + var(--barh,120px) + 24px);width:max-content;max-width:calc(100% - 24px);background:var(--panel);border:1px solid var(--edge);border-radius:8px;padding:9px 14px;font-size:15px;line-height:1.3;text-align:center;pointer-events:none}
-#bar{position:absolute;left:calc(var(--sal) + 12px);right:12px;bottom:calc(var(--sab) + 12px);max-width:560px;background:var(--sign);color:#fff;border:1px solid var(--edge);border-radius:8px;padding:17px 14px 11px;text-align:start;display:block}
-#bar::before,#hd::before{content:"";position:absolute;left:0;right:0;top:7px;height:2px;background:#fff;pointer-events:none}
+#msg{margin:0;position:absolute;left:50%;transform:translateX(-50%);bottom:calc(var(--sab) + 16px);width:max-content;max-width:calc(100% - 24px);background:var(--panel);border:1px solid var(--edge);border-radius:8px;padding:9px 14px;font-size:15px;line-height:1.3;text-align:center;pointer-events:none}
+#card::before,#hd::before{content:"";position:absolute;left:0;right:0;top:7px;height:2px;background:#fff;pointer-events:none}
 #bar .row{display:flex;align-items:center;gap:10px;min-height:30px}
 #bar .row b{flex:none;width:126px;font-size:16px;line-height:1.2}
 #bar .row span{display:flex;gap:4px;overflow:hidden}
-#bar small{display:flex;align-items:center;gap:7px;margin-top:5px;font-size:13px;color:#c9c9c6}
+#bar small{display:flex;align-items:center;gap:7px;min-height:18px;margin-top:6px;padding-right:44px;font-size:13px;color:#c9c9c6}#bar small u{margin-left:auto;text-decoration:none;font-weight:600;color:#fff}
 .dot{width:8px;height:8px;border-radius:4px;background:#8b8d8c;flex:none}.dot.on{background:#3ddc84}
-#bar.off{right:auto;padding:16px 14px 9px}#bar.off small{margin:0;font-size:15px;color:#fff}
+#bar.off small{margin:0;font-size:15px;color:#fff}
 #bar .more{font-weight:600;font-size:15px;line-height:26px;padding-left:3px}
 </style>
 <p id="msg" role="status" hidden></p>
-<button id="bar" type="button" aria-label="Line status. Opens the full list."></button>
+<section id="card" aria-label="Delays"><button id="bar" type="button"></button><button id="fold" type="button" aria-label="Minimize"><svg viewBox="0 0 34 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m11 14.5 6-6 6 6"/></svg></button></section>
 
 <style>
 #sheet{position:absolute;left:0;right:0;bottom:0;max-width:584px;max-height:min(57%,580px);display:flex;flex-direction:column;background:var(--panel);border-radius:12px 12px 0 0;box-shadow:0 -1px 0 var(--edge),0 -10px 30px #0003;transition:transform .24s cubic-bezier(.2,.8,.2,1);overflow:hidden}
@@ -86,10 +95,10 @@ canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;outlin
 .opt::before{content:"";flex:none;width:20px;height:20px;border-radius:10px;border:2px solid var(--mute)}
 .opt[aria-checked=true]::before{border:6px solid #2f7de1}
 .key2{display:grid;grid-template-columns:56px minmax(0,1fr);gap:8px 12px;align-items:center;font-size:15px;margin-bottom:8px}
-#toast{position:absolute;left:12px;right:12px;top:calc(var(--sat) + 66px);max-width:560px;background:var(--sign);color:#fff;border:1px solid var(--edge);border-radius:8px;padding:12px 14px;text-align:start;line-height:1.4}
+#toast{position:absolute;left:calc(var(--sal) + 12px);right:calc(var(--sar) + 12px);top:calc(var(--sat) + var(--under,64px));max-width:420px;background:var(--sign);color:#fff;border:1px solid var(--edge);border-radius:8px;padding:12px 14px;text-align:start;line-height:1.4}
 #toast b{display:block;font-size:17px;margin-bottom:2px}
-/* phone held sideways: status and panels sit beside the map, not under it */
-@media (orientation:landscape) and (max-height:480px){#bar{right:auto;width:330px}#sheet{top:0;right:auto;width:calc(var(--sal) + 350px);max-height:none;border-radius:0;padding-left:var(--sal)}#toast{left:auto;width:min(420px,calc(100% - 370px - var(--sal)));top:calc(var(--sat) + 10px)}}
+/* phone held sideways: the card and panels sit beside the map, not over it */
+@media (orientation:landscape) and (max-height:480px){#card{right:auto;width:330px}#sheet{top:0;right:auto;width:calc(var(--sal) + 350px);max-height:none;border-radius:0;padding-left:var(--sal)}#toast{right:auto;width:330px}}
 </style>
 <section id="sheet" class="off" role="dialog" aria-labelledby="ti"><header id="hd"><h2 id="ti"></h2><div id="sub"></div><button id="x" type="button" aria-label="Close"><svg width="20" height="20" viewBox="0 0 20 20" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="m4 4 12 12M16 4 4 16"/></svg></button></header><div id="in"></div></section>
 <button id="toast" type="button" hidden></button>
@@ -109,9 +118,9 @@ const still=matchMedia('(prefers-reduced-motion:reduce)');
 const FRAMED=(()=>{try{return window.top!==window}catch{return true}})();
 const KEY='subway.v1';
 let saved={};try{saved=JSON.parse(localStorage.getItem(KEY))||{}}catch{}
-const opt={mine:Array.isArray(saved.mine)?saved.mine.filter(r=>R[r]):[],flip:!!saved.flip,per:['day','wknd','night'].includes(saved.per)?saved.per:'auto',stored:!!saved.stored};
+const opt={mine:Array.isArray(saved.mine)?saved.mine.filter(r=>R[r]):[],flip:!!saved.flip,per:['day','wknd','night'].includes(saved.per)?saved.per:'auto',stored:!!saved.stored,fold:!!saved.fold};
 try{localStorage.removeItem(KEY+'.alerts')}catch{}
-let saveTimer;const save=()=>{clearTimeout(saveTimer);saveTimer=setTimeout(()=>{try{localStorage.setItem(KEY,JSON.stringify({...opt,pos:{x:cam.x,y:cam.y,k:cam.k}}))}catch{}},400)};
+let saveTimer;const save=()=>{clearTimeout(saveTimer);saveTimer=setTimeout(()=>{try{localStorage.setItem(KEY,JSON.stringify({...opt,at:{x:cam.x,y:cam.y,k:cam.k}}))}catch{}},400)};
 
 /* ---------- New York time and which map applies ---------- */
 const TZ='America/New_York',nyParts=new Intl.DateTimeFormat('en-US',{timeZone:TZ,weekday:'short',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',hour12:false});
@@ -125,7 +134,8 @@ const when=(s,now=Date.now()/1000)=>{const t=s*1000,a=ny(t),b=ny(now*1000);retur
 
 /* ---------- map geometry ---------- */
 const P=M.proj;
-const toWorld=(lon,lat)=>[(lon-P.lon0)*P.kx,-(lat-P.lat0)*P.ky];         // same as tools/map/proj.py
+const TILT=(P.tilt||0)*Math.PI/180,TC=Math.cos(TILT),TS=Math.sin(TILT);
+function toWorld(lon,lat){const e=(lon-P.lon0)*P.kx,n=(lat-P.lat0)*P.ky;return[e*TC-n*TS,-(e*TS+n*TC)]}         // same as tools/map/proj.py
 function steps(a){const n=a.length/2,x=new Array(n),y=new Array(n);let u=0,v=0;for(let i=0;i<n;i++){x[i]=u+=a[2*i];y[i]=v+=a[2*i+1]}return{x,y,n}}
 function thin(x,y,tol){                                                  // keep only the points a given zoom can show
   const n=x.length,keep=new Uint8Array(n);keep[0]=keep[n-1]=1;const st=[[0,n-1]];
@@ -164,26 +174,26 @@ function net(p){
 const cv=$('#cv'),cx=cv.getContext('2d'),K0=.02,KMAX=.62,zoomOf=k=>Math.log2(k/K0);
 let W=0,H=0,DPR=1,dirty=true,anim=null,focus=null,sel=null,me=null,ring=null;
 const cam={x:0,y:0,k:.07};
-const inset={top:70,bottom:130};
 const sxy=(x,y)=>[(x-cam.x)*cam.k+W/2,(y-cam.y)*cam.k+H/2];
-const xs=M.groups.map(g=>g[0]),ys=M.groups.map(g=>g[1]),BOX=[Math.min(...xs),Math.min(...ys),Math.max(...xs),Math.max(...ys)],EDGE=22;   // every stop is inside BOX
+const xs=M.groups.map(g=>g[0]),ys=M.groups.map(g=>g[1]),BOX=[Math.min(...xs),Math.min(...ys),Math.max(...xs),Math.max(...ys)],EDGE={l:50,r:20,t:16,b:16};   // every stop is inside BOX, and its name fits in EDGE
 const sideways=matchMedia('(orientation:landscape) and (max-height:480px)');
 function room(){                                                         // how much of each side of the screen the controls cover
-  const sh=$('#sheet'),open=!sh.classList.contains('off');
-  return sideways.matches?{l:(open?sh:$('#bar')).getBoundingClientRect().right,t:12,b:12}:{l:0,t:inset.top,b:open?sh.offsetHeight:inset.bottom}}
-function kMin(){const r=room();return Math.min(KMAX/2,Math.max(90,W-r.l-2*EDGE)/(BOX[2]-BOX[0]),Math.max(90,H-r.t-r.b-2*EDGE)/(BOX[3]-BOX[1]))}   // just far enough out to see every stop
-function keepIn(c=cam){                                                  // no further out than that, and no drifting off the map
-  const r=room(),lo=kMin();c.k=clamp(c.k,lo,KMAX);const loose=.42*clamp(c.k/lo-1);
+  const sh=$('#sheet'),top=$('#top'),card=$('#card'),open=!sh.classList.contains('off'),shown=!open&&!opt.fold,foot=$('#foot').offsetHeight;
+  if(sideways.matches)return{l:open?sh.offsetWidth:top.offsetLeft+(shown?card.offsetWidth:$('#flag').offsetWidth),r:W-top.offsetLeft-$('#per').offsetLeft,t:6,b:6+foot};
+  return{l:0,r:0,t:shown?card.offsetTop+card.offsetHeight:top.offsetTop+top.offsetHeight,b:open?sh.offsetHeight:foot}}
+function kMin(){const r=room();return Math.min(KMAX/2,Math.max(90,W-r.l-r.r-EDGE.l-EDGE.r)/(BOX[2]-BOX[0]),Math.max(90,H-r.t-r.b-EDGE.t-EDGE.b)/(BOX[3]-BOX[1]))}   // just far enough out to see every stop
+let low=0;function keepIn(c=cam){                                                  // no further out than that, and no drifting off the map
+  const r=room(),lo=low=kMin();c.k=clamp(c.k,lo,KMAX);const loose=.42*clamp(c.k/lo-1);
   const hold=(v,a,b,size,from,to)=>{const give=loose*(to-from),p=a-(from+give-size/2)/c.k,q=b-(to-give-size/2)/c.k;return p>q?(p+q)/2:clamp(v,p,q)};
-  c.x=hold(c.x,BOX[0],BOX[2],W,r.l+EDGE,W-EDGE);c.y=hold(c.y,BOX[1],BOX[3],H,r.t+EDGE,H-r.b-EDGE);return c}
+  c.x=hold(c.x,BOX[0],BOX[2],W,r.l+EDGE.l,W-r.r-EDGE.r);c.y=hold(c.y,BOX[1],BOX[3],H,r.t+EDGE.t,H-r.b-EDGE.b);return c}
 function zoomAt(px,py,k){k=clamp(k,kMin(),KMAX);const wx=(px-W/2)/cam.k+cam.x,wy=(py-H/2)/cam.k+cam.y;cam.k=k;cam.x=wx-(px-W/2)/k;cam.y=wy-(py-H/2)/k;keepIn();dirty=true}
 function animate(ms,step,done){anim={t0:performance.now(),ms:still.matches?1:ms,step,done};dirty=true}
 function fly(x,y,k,ms=520){                                              // x,y end up in the middle of the part of the map you can see
   const a={...cam},r=room();k=clamp(k,kMin(),KMAX);
-  const tx=x-r.l/2/k,ty=y+(r.b-r.t)/2/k,la=Math.log(a.k),lb=Math.log(k);
+  const tx=x+(r.r-r.l)/2/k,ty=y+(r.b-r.t)/2/k,la=Math.log(a.k),lb=Math.log(k);
   animate(ms,t=>{const e=1-(1-t)**3;cam.k=Math.exp(lerp(la,lb,e));cam.x=lerp(a.x,tx,e);cam.y=lerp(a.y,ty,e)},save)}
 function settle(){                                                       // ease back inside the limits after a panel closes
-  const a={...cam},b=keepIn({...cam});if(Math.abs(b.k/a.k-1)<.004&&Math.hypot(b.x-a.x,b.y-a.y)*b.k<2)return;
+  const a={...cam},b=keepIn(cam.k<low*1.02?{...cam,k:0}:{...cam});if(Math.abs(b.k/a.k-1)<.004&&Math.hypot(b.x-a.x,b.y-a.y)*b.k<2)return;
   animate(240,t=>{const e=1-(1-t)**3;cam.k=Math.exp(lerp(Math.log(a.k),Math.log(b.k),e));cam.x=lerp(a.x,b.x,e);cam.y=lerp(a.y,b.y,e)},save);anim.free=true}
 function resize(){const b=cv.getBoundingClientRect();if(!b.width||!b.height)return;W=b.width;H=b.height;DPR=Math.min(3,window.devicePixelRatio||1);cv.width=Math.round(W*DPR);cv.height=Math.round(H*DPR);dirty=true}
 
@@ -242,58 +252,117 @@ function spot(S,m,ox,oy){                                                // the 
   return[x+a[0],y+a[1],x+b[0],y+b[1]]}
 const dotSize=z=>z<1?1.42+z*.58:z<3?lerp(2,3.5,(z-1)/2):lerp(3.5,5,clamp((z-3)/2));
 
-/* ---------- labels: placed once per zoom step so they hold still while you move ---------- */
+/* ---------- names: every station keeps one. Placed once per zoom step so they hold still while you move ---------- */
 const FONT='"Helvetica Neue",Helvetica,Arial,sans-serif',mc=document.createElement('canvas').getContext('2d'),wide=new Map();
 const measure=(t,f)=>{const k=f+t;let w=wide.get(k);if(w===undefined){mc.font=f;w=mc.measureText(t).width;wide.set(k,w)}return w};
 function wrap(t,f,max){
   if(measure(t,f)<=max)return[t];let best=null;
   for(let i=1;i<t.length;i++){if(t[i]!==' '&&t[i]!=='-'&&t[i]!=='/')continue;const a=t.slice(0,t[i]===' '?i:i+1),b=t.slice(i+1).trim();if(!b)continue;const w=Math.max(measure(a,f),measure(b,f));if(!best||w<best[0])best=[w,a.trim(),b]}
   return best?[best[1],best[2]]:[t]}
-const STEP=4;
+const STEP=6,LOW=-9,HIGH=29;
+// text size for a zoom. Names shrink as you zoom out instead of going away
+const SIZES=[[-1.5,5.2],[-.8,5.6],[0,6.8],[.8,8.4],[1.5,10],[2,11.2],[2.6,12],[3.4,13],[5,15]];
+const sizeAt=z=>{if(z<=SIZES[0][0])return SIZES[0][1];for(let i=1;i<SIZES.length;i++)if(z<SIZES[i][0]){const[a,b]=SIZES[i-1],[c,d]=SIZES[i];return lerp(b,d,(z-a)/(c-a))}return SIZES[SIZES.length-1][1]};
+const HUB=12,weight=L=>L.score>=HUB?700:500,NONE=[];
+function shape(L){                                                       // a name on one line or two, measured once at 1px
+  if(L.kinds)return L.kinds;const f=`${weight(L)} 100px ${FONT}`;L.kinds=[{ls:[L.text],w:measure(L.text,f)/100}];
+  const two=wrap(L.text,f,1);if(two.length>1&&L.text.length>8)L.kinds.push({ls:two,w:Math.max(...two.map(t=>measure(t,f)))/100});
+  return L.kinds}
+const COMPASS=Array.from({length:24},(_,i)=>[Math.cos(i*Math.PI/12),Math.sin(i*Math.PI/12)]);
+let SAT=new Int32Array(0);
 function layout(N,step,fr){
   const key=step+(fr||'');if(N.layouts.has(key))return N.layouts.get(key);
-  const k=K0*2**(step/STEP),S=spread(N,k),z=S.z,cell=z<2.6?6:z<3.8?8:11,x0=(BOX[0]-2500)*k,y0=(BOX[1]-2500)*k,gw=Math.ceil((BOX[2]-BOX[0]+5000)*k/cell)+2,gh=Math.ceil((BOX[3]-BOX[1]+5000)*k/cell)+2,grid=new Uint8Array(gw*gh);
-  const paint=(x,y,w,h,f)=>{const a=Math.max(0,Math.floor((x-x0)/cell)),b=Math.min(gw-1,Math.floor((x+w-x0)/cell)),c=Math.max(0,Math.floor((y-y0)/cell)),d=Math.min(gh-1,Math.floor((y+h-y0)/cell));for(let j=c;j<=d;j++)for(let i=a;i<=b;i++)grid[j*gw+i]|=f};
-  const test=(x,y,w,h)=>{const a=Math.floor((x-x0)/cell),b=Math.floor((x+w-x0)/cell),c=Math.floor((y-y0)/cell),d=Math.floor((y+h-y0)/cell);if(a<0||c<0||b>=gw||d>=gh)return[1,9];let l=0,m=0;for(let j=c;j<=d;j++)for(let i=a;i<=b;i++){const v=grid[j*gw+i];if(v&1)l++;if(v&4)m++}return[l/((b-a+1)*(d-c+1)),m]};
-  for(const c of N.C){if(fr&&!c.r.includes(fr))continue;const l=c.lod[S.L],h=S.tot[c.id]/2;for(let j=0;j<l.n-1;j++){const ax=l.x[j]*k,ay=l.y[j]*k,bx=l.x[j+1]*k,by=l.y[j+1]*k,n=Math.max(1,Math.ceil(Math.hypot(bx-ax,by-ay)/(cell*.7)));for(let a=0;a<=n;a++){const x=lerp(ax,bx,a/n),y=lerp(ay,by,a/n);for(let o=-h;;o+=cell*.8){if(o>h)o=h;const i=Math.floor((x+l.sx[j]*o-x0)/cell),q=Math.floor((y+l.sy[j]*o-y0)/cell);if(i>=0&&q>=0&&i<gw&&q<gh)grid[q*gw+i]|=1;if(o>=h)break}}}}
-  const r=dotSize(z),pos=N.marks.map(m=>spot(S,m,0,0)),on=m=>!fr||m.r.includes(fr);
-  // how close a box comes to stops, measured exactly: on top of one, or nearer to another stop than to its own
-  const mid=new Map(),hc=48;for(const m of N.marks){if(!on(m))continue;const p=pos[m.i],h=Math.floor((p[0]+p[2])/2/hc)+','+Math.floor((p[1]+p[3])/2/hc);if(!mid.has(h))mid.set(h,[]);mid.get(h).push([m.g,p])}
-  const gapTo=(x,y,w,h,p)=>Math.hypot(Math.max(x-Math.max(p[0],p[2]),0,Math.min(p[0],p[2])-x-w),Math.max(y-Math.max(p[1],p[3]),0,Math.min(p[1],p[3])-y-h));
-  const crowd=(x,y,w,h,p,g)=>{const own=gapTo(x,y,w,h,p);let near=0;for(let j=Math.floor((y-30)/hc);j<=Math.floor((y+h+30)/hc);j++)for(let i=Math.floor((x-30)/hc);i<=Math.floor((x+w+30)/hc);i++)for(const q of mid.get(i+','+j)||[]){const e=gapTo(x,y,w,h,q[1]);if(e<r+1.5)return 2;if(q[0]!==g&&e<own+2)near=1}return near};
-  // borough names keep their place
-  if(z<1.5)for(const[t,wx,wy]of M.boroughs){const w=measure(t,`600 ${z<.6?14:16}px ${FONT}`);paint(wx*k-w/2-3,wy*k-9,w+6,18,4)}
-  // bullets where lines end
-  const ends=[],d=z<1?12:z<2.4?15:18;
-  for(const m of N.marks){let t=m.term;if(fr)t=t.filter(q=>q===fr);if(!t.length)continue;
-    const c=m.c,p=pos[m.i],px=(p[0]+p[2])/2,py=(p[1]+p[3])/2,l=c.lod[Math.min(2,TOL.length-1)],last=m.v===c.n-1,first=m.v===0;let ux,uy;
+  const k=K0*2**(step/STEP),S=spread(N,k),z=S.z,on=m=>!fr||m.r.includes(fr);
+  // where the lines run, as a grid that can tell at once how much of a box lies on lines
+  const cell=z<1?2:z<2.6?3:z<3.4?5:z<4.2?8:13,x0=(BOX[0]-6500)*k,y0=(BOX[1]-2500)*k,gw=Math.ceil((BOX[2]-BOX[0]+13000)*k/cell)+2,gh=Math.ceil((BOX[3]-BOX[1]+5000)*k/cell)+2;
+  if(SAT.length<gw*gh)SAT=new Int32Array(gw*gh);else SAT.fill(0,0,gw*gh);
+  for(const c of N.C){if(fr&&!c.r.includes(fr))continue;const l=c.lod[S.L],h=S.tot[c.id]/2;for(let j=0;j<l.n-1;j++){const ax=l.x[j]*k,ay=l.y[j]*k,bx=l.x[j+1]*k,by=l.y[j+1]*k,n=Math.max(1,Math.ceil(Math.hypot(bx-ax,by-ay)/(cell*.7)));for(let a=0;a<=n;a++){const x=lerp(ax,bx,a/n),y=lerp(ay,by,a/n);for(let o=-h;;o+=cell*.8){if(o>h)o=h;const i=Math.floor((x+l.sx[j]*o-x0)/cell),q=Math.floor((y+l.sy[j]*o-y0)/cell);if(i>0&&q>0&&i<gw&&q<gh)SAT[q*gw+i]=1;if(o>=h)break}}}}
+  for(let j=1;j<gh;j++){let run=0;for(let i=1,n=j*gw+1;i<gw;i++,n++){run+=SAT[n];SAT[n]=run+SAT[n-gw]}}
+  const wall=z<.1?[BOX[0]*k-48,BOX[2]*k+18]:[-1e9,1e9];                  // zoomed right out, names have to end where the screen does
+  const over=(x,y,w,h)=>{if(x<wall[0]||x+w>wall[1])return 1;const a=Math.floor((x-x0)/cell)-1,b=Math.floor((x+w-x0)/cell),c=Math.floor((y-y0)/cell)-1,d=Math.floor((y+h-y0)/cell);return a<0||c<0||b>=gw||d>=gh?1:(SAT[d*gw+b]-SAT[c*gw+b]-SAT[d*gw+a]+SAT[c*gw+a])/((b-a)*(d-c))};
+  // boxes already taken
+  const HB=40,taken=new Map(),cells=(b,f)=>{for(let j=Math.floor(b.y/HB),J=Math.floor((b.y+b.h)/HB);j<=J;j++)for(let i=Math.floor(b.x/HB),I=Math.floor((b.x+b.w)/HB);i<=I;i++)f(j*4096+i)};
+  const put=b=>cells(b,c=>{const l=taken.get(c);if(l)l.push(b);else taken.set(c,[b])}),pull=b=>cells(b,c=>{const l=taken.get(c);l.splice(l.indexOf(b),1)});
+  const clash=(x,y,w,h,g)=>{for(let j=Math.floor((y-1)/HB),J=Math.floor((y+h+1)/HB);j<=J;j++)for(let i=Math.floor((x-g)/HB),I=Math.floor((x+w+g)/HB);i<=I;i++){const l=taken.get(j*4096+i);if(l)for(const b of l)if(b.x<x+w+g&&b.x+b.w>x-g&&b.y<y+h&&b.y+b.h>y)return true}return false};
+  const hits=(x,y,w,h,g,max=9)=>{const o=[];for(let j=Math.floor((y-1)/HB),J=Math.floor((y+h+1)/HB);j<=J;j++)for(let i=Math.floor((x-g)/HB),I=Math.floor((x+w+g)/HB);i<=I;i++)for(const b of taken.get(j*4096+i)||NONE)if(b.x<x+w+g&&b.x+b.w>x-g&&b.y<y+h&&b.y+b.h>y&&!o.includes(b)){o.push(b);if(o.length>=max)return o}return o};
+  // stops, looked up by neighbourhood and measured exactly
+  const r=dotSize(z),dot=r+Math.min(1.5,1+z*.4),pos=N.marks.map(m=>spot(S,m,0,0)),HC=24,mid=new Map(),box=m=>{const p=pos[m.i];return[m.i,Math.min(p[0],p[2]),Math.max(p[0],p[2]),Math.min(p[1],p[3]),Math.max(p[1],p[3])]};
+  for(const m of N.marks){if(!on(m))continue;const s=box(m);for(let j=Math.floor(s[3]/HC);j<=Math.floor(s[4]/HC);j++)for(let i=Math.floor(s[1]/HC);i<=Math.floor(s[2]/HC);i++){const c=j*4096+i;if(mid.has(c))mid.get(c).push(s);else mid.set(c,[s])}}
+  const gap=(x,y,w,h,s)=>Math.hypot(Math.max(x-s[2],0,s[1]-x-w),Math.max(y-s[4],0,s[3]-y-h));
+  const crowd=(x,y,w,h,mine,far)=>{let near=0;const R=Math.max(dot,Math.min(26,far));for(let j=Math.floor((y-R)/HC),J=Math.floor((y+h+R)/HC);j<=J;j++)for(let i=Math.floor((x-R)/HC),I=Math.floor((x+w+R)/HC);i<=I;i++)for(const s of mid.get(j*4096+i)||NONE){const e=gap(x,y,w,h,s);if(e<dot)return 2;if(e<far&&!mine.includes(s[0]))near=1}return near};   // 2: on top of a stop, 1: another stop is as close as its own
+  const passes=(x,y,mine)=>{for(const s of mid.get(Math.floor(y/HC)*4096+Math.floor(x/HC))||NONE)if(gap(x,y,0,0,s)<dot&&!mine.includes(s[0]))return true;return false};
+  // bullets where lines end: the ones with a clear spot go first, the rest fit in after the names
+  const ends=[],late=[],d=z<0?10:z<1?12:z<2.4?15:18,h7=Math.SQRT1_2;
+  const tip=(m,t,most)=>{const c=m.c,s=box(m),px=(s[1]+s[2])/2,py=(s[3]+s[4])/2,l=c.lod[Math.min(2,TOL.length-1)],last=m.v===c.n-1,first=m.v===0;let ux,uy,best=null;
     if((first&&c.j0.ends.length===1)||(last&&c.j1.ends.length===1)){const a=first?0:l.n-1,b=first?1:l.n-2;ux=l.x[a]-l.x[b];uy=l.y[a]-l.y[b]}
     else{const b=c.lod[0],o=m.at.filter((_,q)=>t.includes(m.r[q])).reduce((s,i)=>s+S.off[c.id][i],0)>=0?1:-1;ux=b.nx[m.v]*o;uy=b.ny[m.v]*o}
-    const L=Math.hypot(ux,uy)||1;ux/=L;uy/=L;const w=t.reduce((s,q)=>s+d+1.5,-1.5);let best=null;
-    const h7=Math.SQRT1_2;
-    for(const far of z<1?[0,5,10]:[0,6,13])for(const[u,v,turn]of[[1,0,0],[h7,h7,.5],[h7,-h7,.5],[0,1,1],[0,-1,1],[-h7,h7,1.4],[-h7,-h7,1.4],[-1,0,1.6]]){const a=ux*u-uy*v,b=uy*u+ux*v,g=r+5+far+Math.abs(a)*w/2+Math.abs(b)*d/2,x=px+a*g-w/2,y=py+b*g-d/2,[q,h]=test(x,y,w,d),e=h*3+q*8+turn+far*.16+[0,2.5,6][crowd(x,y,w,d,p,m.g)];if(!best||e<best.e)best={e,x,y}}
-    if(z<2.4&&!fr&&best.e>4.4)continue;                                     // no clear spot at this zoom: it shows up as you zoom in
-    paint(best.x-1,best.y-1,w+2,d+2,4);ends.push({m,t,d,w,dx:best.x-px,dy:best.y-py})}
-  // station names
-  const fs=z<1.6?12:z<3?12.5:z<4?13.5:15,far=z<1.05,need=fr?0:z<.4?99:far?13:z<1.3?7:0,rows=z>=2.35,bd=z<3.4?13:15,out=[];
-  for(const L of N.labels){if(fr?!L.r.includes(fr):L.score<need&&!(far&&need<99&&L.end))continue;
-    const big=L.score>=12,f=`${big?700:600} ${fs}px ${FONT}`,ls=wrap(L.text,f,big?118:104),bl=rows?(fr?L.r:L.r):[],per=6,br=Math.ceil(bl.length/per);
-    const tw=Math.max(...ls.map(t=>measure(t,f))),lh=fs*1.12;let bwid=0;for(let a=0;a<br;a++)bwid=Math.max(bwid,bl.slice(a*per,a*per+per).reduce((s,q)=>s+bd+1.5,-1.5));
-    const w=Math.max(tw,bwid),h=ls.length*lh+br*(bd+2)+(br?1:0);let best=null;
-    for(const m of L.ms.slice(0,3)){if(!on(m))continue;const p=pos[m.i],l=m.c.lod[Math.min(1,TOL.length-1)],xa=Math.min(p[0],p[2])-r,xb=Math.max(p[0],p[2])+r,ya=Math.min(p[1],p[3])-r,yb=Math.max(p[1],p[3])+r,mx=(xa+xb)/2,my=(ya+yb)/2;
-      const b=m.c.lod[0],tx=Math.abs(b.ny[m.v]),ty=Math.abs(b.nx[m.v]),flat=tx>ty*1.6;
-      const cand=[];for(const[o,pen]of big||z>2.6?[[0,0],[13,1.2],[27,2.2]]:[[0,0]])cand.push([xb+4+o,my-h/2,'l',pen+(flat?1.2:0)],[xa-4-o-w,my-h/2,'r',pen+(flat?1.3:.25)],[mx-w/2,yb+2+o,'c',pen+(flat?.1:1.3)],[mx-w/2,ya-2-o-h,'c',pen+(flat?0:1.2)],[xb+2+o,ya-h+fs*.45-o*.6,'l',pen+.5],[xb+2+o,yb-fs*.45+o*.6,'l',pen+.45],[xa-2-o-w,ya-h+fs*.45-o*.6,'r',pen+.6],[xa-2-o-w,yb-fs*.45+o*.6,'r',pen+.55]);
-      for(const[x,y,al,pen]of cand){const[q,hit]=test(x+1,y+1,w-2,h-2);if(hit)continue;const e=q*9+pen+(m===L.ms[0]?0:.4);if(best&&e>=best.e)continue;if(crowd(x,y,w,ls.length*lh,p,L.g))continue;if(!best||e<best.e)best={e,x,y,al,m,q,px:(p[0]+p[2])/2,py:(p[1]+p[3])/2}}}
-    if(!best||best.q>(fr||z>3.1?1:z>2.3?(big?.85:.55):z>1.3?(big?.6:.16):z>1.05?(big?.45:.16):big?.3:.06))continue;
-    paint(best.x-2,best.y-1,w+4,h+2,4);out.push({key:L.key,m:best.m,ls,f,fs,lh,bl,bd,per,w,h,al:best.al,dx:best.x-best.px,dy:best.y-best.py,g:L.g})}
-  const sea=[];if(z>.4)for(const[t,wx,wy]of M.water){const f=`italic 500 13px ${FONT}`,w=measure(t,f),[q,h]=test(wx*k-w/2,wy*k-8,w,16);if(h||q>.12)continue;paint(wx*k-w/2,wy*k-8,w,16,4);sea.push([t,wx,wy,f])}
-  const hoods=[];if(z>1.1&&z<4.6)for(const[t,wx,wy]of M.hoods){const f=`500 ${z<2.4?12:14}px ${FONT}`,w=measure(t,f),x=wx*k-w/2,y=wy*k-8,[q,hit]=test(x-3,y,w+6,16);if(hit||q>.1)continue;paint(x-2,y,w+4,16,4);hoods.push([t,wx,wy,f])}
-  const res={ends,labels:out,hoods,sea,z};N.layouts.set(key,res);if(N.layouts.size>90)N.layouts.delete(N.layouts.keys().next().value);return res}
-const stepOf=z=>clamp(Math.floor(z*STEP+1e-6),-3,20);
+    const L=Math.hypot(ux,uy)||1,w=t.length*(d+1.5)-1.5;ux/=L;uy/=L;
+    for(const far of z<1?[0,5,10]:[0,6,13])for(const[u,v,turn]of[[1,0,0],[h7,h7,.5],[h7,-h7,.5],[0,1,1],[0,-1,1],[-h7,h7,1.4],[-h7,-h7,1.4],[-1,0,1.6]]){const a=ux*u-uy*v,b=uy*u+ux*v,g=r+(z<0?3:5)+far+Math.abs(a)*w/2+Math.abs(b)*d/2,x=px+a*g-w/2,y=py+b*g-d/2,e=clash(x,y,w,d,1)*9+over(x,y,w,d)*8+turn+far*.16+[0,2.5,6][crowd(x,y,w,d,[m.i],gap(x,y,w,d,s)+2)];if(!best||e<best.e)best={e,x,y}}
+    if(best.e>most)return false;put({x:best.x-1,y:best.y-1,w:w+2,h:d+2});ends.push({m,t,d,w,dx:best.x-px,dy:best.y-py});return true};
+  for(const m of N.marks){const t=fr?m.term.filter(q=>q===fr):m.term;if(t.length&&!tip(m,t,fr?99:1.7))late.push([m,t])}
+  // station names. Each is tried at a few sizes and places; big, clear of lines and close to its stop is best
+  const F0=fr?Math.max(9,sizeAt(z)):sizeAt(z),rows=z>=2.35,bd=z<3.4?13:15,per=6,cap=fr?[.7,.5]:z<.3?[.3,.2]:z<1.3?[.4,.28]:z<2.3?[.6,.42]:z<3.1?[.8,.6]:[1,1],pad=z<1?.8:2,out=new Map(),was=([1,-1,2,-2].map(d=>N.layouts.get(step+d+(fr||''))).find(Boolean)||{}).slots;   // names keep the side they had at the next zoom if they can
+  const fontOf=(L,mul)=>{const fs=Math.max(4.8,Math.round(F0*mul*(L.score>=HUB?1.06:1)*4)/4);return[fs,`${weight(L)} ${fs}px ${FONT}`]};
+  const shrink=fr?[1,.85,.7]:z<1.3?[1,.9,.8]:[1,.9,.8,.7],tiers=[];for(const mul of shrink)for(const b of rows?[1,0]:[0])tiers.push([(1-mul)*7+(rows&&!b?2.2:0),mul,b]);tiers.sort((a,b)=>a[0]-b[0]);
+  const stay=1.3,spots=(L,[base,mul,b])=>{                                          // places to try at one size, most natural first
+    const o=[],[fs,f]=fontOf(L,mul),bl=b?L.r:NONE,br=Math.ceil(bl.length/per),bw=Math.min(per,bl.length)*(bd+1.5)-1.5,g=Math.min(4,1.4+fs*.2),lh=fs*1.1,old=was&&was.get(L.key);
+    for(const{ls,w:w1}of shape(L)){const w=Math.max(w1*fs,bw),nl=ls.length*lh,h=nl+br*(bd+2)+(br?1:0),wide=ls.length===1?Math.max(0,w1-8.5)*.5:.5;
+      for(let n=0;n<L.ms.length&&n<4;n++){const m=L.ms[n];if(!on(m))continue;const s=box(m),xa=s[1]-r,xb=s[2]+r,ya=s[3]-r,yb=s[4]+r,mx=(xa+xb)/2,my=(ya+yb)/2,v=m.c.lod[0],flat=Math.abs(v.ny[m.v])>Math.abs(v.nx[m.v])*1.6,p0=base+wide+(n?.4:0);
+        const add=(x,y,al,pen,slot)=>{slot+=m.i*8;o.push({L,m,s,x,y,w,h,nl,al,ls,f,fs,lh,bl,slot,pen:p0+pen+(old>=0&&old!==slot?stay:0),e:-1})};
+        for(const[q,far]of[[0,0],[fs*.9,1.3],[fs*2,2.6]]){
+          add(xb+g+q,my-nl/2,'l',far+(flat?1.2:0),0);add(xa-g-q-w,my-nl/2,'r',far+(flat?1.3:.1),1);add(mx-w/2,yb+g*.6+q,'c',far+(flat?.1:1.3),2);add(mx-w/2,ya-g*.6-q-h,'c',far+(flat?0:1.2),3);
+          add(xb+g*.7+q,ya-h+fs*.45-q*.6,'l',far+.5,4);add(xb+g*.7+q,yb-fs*.45+q*.6,'l',far+.45,5);add(xa-g*.7-q-w,ya-h+fs*.45-q*.6,'r',far+.6,6);add(xa-g*.7-q-w,yb-fs*.45+q*.6,'r',far+.55,7)}}}
+    return o.sort((a,b)=>a.pen-b.pen)};
+  const judge=c=>{if(c.e<0){c.q=over(c.x+.5,c.y+.5,c.w-1,c.h-1);c.e=c.q>cap[c.L.score>=HUB?0:1]||crowd(c.x,c.y,c.w,c.nl,c.L.own,gap(c.x,c.y,c.w,c.nl,c.s)+c.fs*.2)?99:c.q*9+c.pen}return c.e<99};
+  const seek=L=>{                                                          // the best free place, cheapest tests first
+    if(L.at!==key){L.at=key;L.try=[]}let best=null;
+    for(let t=0;t<tiers.length;t++){if(best&&best.e<=tiers[t][0])break;for(const c of L.try[t]??=spots(L,tiers[t])){if(best&&c.pen>=best.e)break;if(judge(c)&&(!best||c.e<best.e)&&!clash(c.x,c.y,c.w,c.h,pad))best=c}}
+    return best};
+  // every move is written down so a chain of moves that leads nowhere can be taken back
+  const log=[],place=c=>{c.box??={x:c.x,y:c.y,w:c.w,h:c.h,c};put(c.box);out.set(c.L.key,c);log.push([c,1])},lift=c=>{pull(c.box);out.delete(c.L.key);log.push([c,0])};
+  const back=n=>{while(log.length>n){const[c,was]=log.pop();if(was){pull(c.box);out.delete(c.L.key)}else{put(c.box);out.set(c.L.key,c)}}};
+  let tries=0;const settle=(L,deep)=>{                                     // no room? ask one or two neighbours to move over
+    const free=seek(L);if(free){place(free);return true}if(!deep)return false;let n=0;
+    for(const tier of L.try)for(const c of tier||NONE){if(n>=(deep>1?30:8)||tries>1400)return false;if(!judge(c))continue;const h=hits(c.x,c.y,c.w,c.h,pad,3);if(h.length>deep||h.some(b=>!b.c||b.c.lead))continue;n++;tries++;
+      const mark=log.length,old=h.map(b=>b.c);old.forEach(lift);place(c);if(old.every(o=>settle(o.L,deep-1)&&out.get(o.L.key).e<o.e+(o.L.score>=HUB?2.5:4.5)))return true;back(mark)}
+    return false};
+  // still no room: the name goes a little further off, with a thin line back to its stop
+  const threads=[],side=(a,b,c)=>(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]),cross=(a,b,c,d)=>side(a,b,c)*side(a,b,d)<0&&side(c,d,a)*side(c,d,b)<0;
+  const tie=c=>{threads.push(c.ends);const[[ax,ay],[bx,by]]=c.ends,n=Math.max(2,Math.round(Math.hypot(bx-ax,by-ay)/4));c.beads=[];for(let i=1;i<n;i++){const b={x:lerp(ax,bx,i/n)-.5,y:lerp(ay,by,i/n)-.5,w:1,h:1};c.beads.push(b);put(b)}};
+  const untie=c=>{threads.splice(threads.indexOf(c.ends),1);c.beads.forEach(pull)};
+  const tether=(L,more=1,limit=L.score>=HUB||fr||z>=1?12:z<.5?6.5:8)=>{let best=null;const old=was&&was.get(L.key);const reach=(z<.5?30:z<1.3?42:58)*more;
+    for(const mul of shrink){const[fs,f]=fontOf(L,mul),lh=fs*1.1;
+      for(const{ls,w:w1}of shape(L)){const w=w1*fs,h=ls.length*lh;for(let n=0;n<L.ms.length&&n<4;n++){const m=L.ms[n];if(!on(m))continue;const s=box(m),sx=(s[1]+s[2])/2,sy=(s[3]+s[4])/2,v=m.c.lod[0],nx=v.nx[m.v],ny=v.ny[m.v];
+        for(let q=8;q<=reach;q+=3){const e1=2+(1-mul)*7+q*.11+(n?.3:0);if(e1>=(best?best.e:limit))break;
+          for(let c=0;c<24;c++){const[ca,sa]=COMPASS[c];const e0=e1+1.4*(1-Math.abs(ca*nx+sa*ny))+(old<0&&old!==-1-c?stay:0);if(e0>=(best?best.e:limit))continue;
+            const lx=sx+ca*q,ly=sy+sa*q,x=ca>.3?lx+1:ca<-.3?lx-w-1:lx-w/2,y=sa>.8?ly:sa<-.8?ly-h:ly-h/2,u=over(x,y,w,h);if(u>cap[0])continue;let e=e0+u*9,along=0;if(e>=(best?best.e:limit)||clash(x,y,w,h,pad)||crowd(x,y,w,h,NONE,0)>1)continue;
+            const lim=best?best.e:limit;for(let t=.15;t<.98&&e<lim;t+=.12){const tx=lerp(sx,lx,t),ty=lerp(sy,ly,t);if(clash(tx-.5,ty-.5,1,1,.5))e+=9;else{if(passes(tx,ty,L.own))e+=3;if(over(tx,ty,.1,.1)>0)along++}}
+            if(along>4)e+=5;for(const g of threads)if(cross([sx,sy],[lx,ly],g[0],g[1]))e+=4;if(e>=(best?best.e:limit))continue;
+            best={L,m,s,x,y,w,h,nl:h,al:ca>.3?'l':ca<-.3?'r':'c',ls,f,fs,lh,bl:NONE,q:u,e,slot:-1-c,lead:[lx-sx,ly-sy],ends:[[sx,sy],[lx,ly]]}}}}}}
+    if(best){place(best);tie(best)}return best};
+  const todo=N.labels.filter(L=>!fr||L.r.includes(fr)),hubs=z<1.3&&!fr?todo.filter(L=>L.score>=HUB):NONE;let left=[];for(const L of todo)L.own??=L.ms.map(m=>m.i);
+  for(const L of hubs){const c=seek(L);if(c&&c.e<6)place(c);else if(!tether(L))left.push(L)}   // zoomed out, the big stations choose first
+  for(const L of todo){if(hubs.includes(L))continue;const c=seek(L);if(c)place(c);else left.push(L)}
+  for(let pass=0;pass<2;pass++)left=left.filter(L=>!settle(L,2));
+  left=left.filter(L=>!tether(L));if(z>=.5||fr)left=left.filter(L=>!tether(L,1.6,17));if(z>=1.3||fr)left=left.filter(L=>!tether(L,2.8,60));
+  for(const c of[...out.values()])if(c.lead&&c.e>5){                              // now that all are down, see whether any of those can come closer
+    const mark=log.length;untie(c);lift(c);const n=seek(c.L);if(n&&n.e<c.e+1){place(n);continue}const t=tether(c.L);if(!t||t.e>c.e+.01){if(t)untie(t);back(mark);tie(c)}}
+  for(const[m,t]of late)tip(m,t,fr?99:4.4);
+  for(const c of out.values())if(!c.lead){const[,xa,xb,ya,yb]=c.s,sx=(xa+xb)/2,sy=(ya+yb)/2,lx=clamp(sx,c.x,c.x+c.w),ly=clamp(sy,c.y+c.fs*.3,c.y+c.nl-c.fs*.2),far=gap(c.x,c.y,c.w,c.nl,c.s)-r;
+    if(far>c.fs*.8&&far>4.5&&![.35,.6,.85].some(t=>hits(lerp(sx,lx,t)-.5,lerp(sy,ly,t)-.5,1,1,.5,2).some(b=>b!==c.box)))c.lead=[lx-sx,ly-sy]}
+  const names=[...out.values()].map(c=>({key:c.L.key,k0:k,m:c.m,ls:c.ls,f:c.f,fs:c.fs,lh:c.lh,bl:c.bl,bd,per,w:c.w,h:c.h,al:c.al,q:c.q,lead:c.lead,dx:c.x-(c.s[1]+c.s[2])/2,dy:c.y-(c.s[3]+c.s[4])/2,g:c.L.g}));
+  for(const L of todo){L.at='';L.try=null}
+  // boroughs, water and neighbourhoods go wherever there is still room
+  const free=(x,y,w,h,m)=>!clash(x,y,w,h,1)&&over(x,y,w,h)<=m&&!crowd(x,y,w,h,NONE,0);
+  const boro=[];if(z<1.5&&!fr)for(const[t,wx,wy]of M.boroughs){const f=`600 ${z<.6?14:16}px ${FONT}`,w=measure(t,f);for(let i=0;i<60;i++){const a=i*2.4,q=5*Math.sqrt(i),x=wx*k+Math.cos(a)*q-w/2,y=wy*k+Math.sin(a)*q-9;if(free(x-2,y,w+4,18,0)){boro.push([t,(x+w/2)/k,(y+9)/k,f]);put({x:x-2,y,w:w+4,h:18});break}}}
+  const sea=[];if(z>.4)for(const[t,wx,wy]of M.water){const f=`italic 500 13px ${FONT}`,w=measure(t,f);if(!free(wx*k-w/2,wy*k-8,w,16,.12))continue;put({x:wx*k-w/2,y:wy*k-8,w,h:16});sea.push([t,wx,wy,f])}
+  const hoods=[];if(z>1.1&&z<4.6)for(const[t,wx,wy]of M.hoods){const f=`500 ${z<2.4?12:14}px ${FONT}`,w=measure(t,f),x=wx*k-w/2,y=wy*k-8;if(!free(x-3,y,w+6,16,.05))continue;put({x:x-2,y,w:w+4,h:16});hoods.push([t,wx,wy,f])}
+  const res={slots:new Map([...out].map(([key,c])=>[key,c.slot])),ends,labels:names,hoods,sea,boro,z,missing:left.map(L=>L.text)};N.layouts.set(key,res);if(N.layouts.size>120)N.layouts.delete(N.layouts.keys().next().value);return res}
+const stepOf=z=>clamp(Math.floor(z*STEP+1e-6),LOW,HIGH);
 let warmTimer;function warm(){                                           // work out names for the other zoom steps while the map is idle
-  clearTimeout(warmTimer);const N=net(period()),f=focus,c=stepOf(zoomOf(cam.k)),todo=[];for(let d=1;d<24;d++)for(const s of[c+d,c-d])if(s>=-3&&s<=20&&!N.layouts.has(s+(f||'')))todo.push(s);
-  const next=()=>{if(!todo.length||f!==focus||N.p!==period())return;if(!ps.size&&!anim&&!document.hidden)layout(N,todo.shift(),f);warmTimer=setTimeout(next,45)};warmTimer=setTimeout(next,350)}
-const shown=new Map();let lastFrame=0;
+  clearTimeout(warmTimer);const N=net(period()),f=focus,c=stepOf(zoomOf(cam.k)),far=stepOf(zoomOf(kMin())),todo=[];for(let d=1;d<=HIGH-LOW;d++)for(const s of[c+d,c-d])if(s>=far&&s<=HIGH&&!N.layouts.has(s+(f||'')))todo.push(s);
+  const next=()=>{if(!todo.length||f!==focus||N.p!==period())return;if(!ps.size&&!anim&&!document.hidden)layout(N,todo.shift(),f);warmTimer=setTimeout(next,90)};warmTimer=setTimeout(next,700)}
+const shown=new Map();let lastFrame=0,slow=0;
 
 /* ---------- drawing ---------- */
 const ORDER=['S','K','L','P','N','Y','O','B','G','R'];
@@ -307,30 +376,33 @@ function draw(now){
   cx.setTransform(q,0,0,q,0,0);cx.lineCap='round';cx.lineJoin='round';
   const lay=layout(N,stepOf(z),focus),see=(x,y,m=60)=>x>-m&&y>-m&&x<W+m&&y<H+m;
   // place names
-  cx.textAlign='center';cx.textBaseline='middle';
-  if(z<1.5){cx.globalAlpha=clamp((1.5-z)*3);for(const[t,x,y]of M.boroughs)halo(t,x*k+ox,y*k+oy,`600 ${z<.6?14:16}px ${FONT}`,C_.boro,0.01);cx.globalAlpha=1}
-  for(const[t,x,y,f]of lay.sea){cx.font=f;cx.fillStyle=C_.wtext;cx.fillText(t,x*k+ox,y*k+oy)}
-  if(!focus)for(const[t,x,y,f]of lay.hoods){const a=x*k+ox,b=y*k+oy;if(see(a,b)){cx.font=f;cx.fillStyle=C_.hood;cx.fillText(t,a,b)}}
+  cx.textAlign='center';cx.textBaseline='middle';const say=(l,c)=>{for(const[t,x,y,f]of l){const a=x*k+ox,b=y*k+oy;if(see(a,b)){cx.font=f;cx.fillStyle=c;cx.fillText(t,a,b)}}};
+  say(lay.boro,C_.boro);say(lay.sea,C_.wtext);say(lay.hoods,C_.hood);
   // subway lines, one colour at a time
-  const vis=N.C.filter(c=>c.bb[2]*k+ox>-50&&c.bb[0]*k+ox<W+50&&c.bb[3]*k+oy>-50&&c.bb[1]*k+oy<H+50),cas=lerp(.7,1.5,clamp(z/3)),slow=[],gone=[];
+  const vis=N.C.filter(c=>c.bb[2]*k+ox>-50&&c.bb[0]*k+ox<W+50&&c.bb[3]*k+oy>-50&&c.bb[1]*k+oy<H+50),cas=lerp(.7,1.5,clamp(z/3));
   const pass=(want,alpha,extra=0)=>{
     for(const g of ORDER){const by=new Map();
       for(const c of vis)for(let i=0;i<c.r.length;i++){const r=c.r[i];if(R[r][1]!==g||!want(r))continue;const w=Math.round((S.wid[c.id][i]+extra)*4)/4,a=points(S,c,i,ox,oy),key=w;
         if(!by.has(key))by.set(key,new Path2D());curve(by.get(key),a);
-        if(alpha===1){const s=status.line.get(r);if(s){const o=outRange(N,c,r);if(o)gone.push([r,o[0]===0&&o[1]===c.n-1?a:points(S,c,i,ox,oy,o[0],o[1]),w]);else if(s.cat==='delay')slow.push([r,a,w])}}}
+        }
       if(!by.size)continue;cx.globalAlpha=1;cx.strokeStyle=C_.land;if(alpha===1)for(const[w,p]of by){cx.lineWidth=w+2*cas;cx.stroke(p)}
       cx.globalAlpha=alpha;const any=RID.find(r=>R[r][1]===g);cx.strokeStyle=colour(any);for(const[w,p]of by){cx.lineWidth=w;cx.stroke(p)}}
     cx.globalAlpha=1};
   if(focus){pass(r=>r!==focus,C_.night?.3:.2);pass(r=>r===focus,1,1.4)}else pass(()=>true,1);
-  // out of service: gaps in the line. delays: dashes inside it (not dots, which would look like stops)
-  for(const[r,a,w]of gone){const p=new Path2D();curve(p,a);cx.lineCap='butt';cx.lineWidth=w+.8;cx.strokeStyle=C_.land;cx.stroke(p);const u=Math.max(3,w*1.1);cx.setLineDash([u,u]);cx.lineWidth=w;cx.strokeStyle=colour(r);cx.stroke(p);cx.setLineDash([]);cx.lineCap='round'}
-  cx.lineCap='butt';for(const[r,a,w]of slow){const p=new Path2D(),u=Math.max(4,w*1.5);curve(p,a);cx.setLineDash([u,u]);cx.lineWidth=Math.max(.9,w*.36);cx.strokeStyle=DARKTEXT.has(r)?'#111':'#fff';cx.stroke(p);cx.setLineDash([])}cx.lineCap='round';
   // stations
   const r=dotSize(z),on=m=>!focus||m.r.includes(focus),spots=new Map();
-  for(const m of N.marks){if(!on(m))continue;const x=m.c.x[m.v]*k+ox,y=m.c.y[m.v]*k+oy;if(!see(x,y,90))continue;spots.set(m,spot(S,m,ox,oy))}
+  for(const m of N.marks){if(!on(m))continue;const x=m.c.x[m.v]*k+ox,y=m.c.y[m.v]*k+oy;if(!see(x,y,150))continue;spots.set(m,spot(S,m,ox,oy))}
   const bones=[];if(z>1.2&&!focus)for(const[g,ms]of N.byGroup){if(ms.length<2||!ms.some(m=>spots.has(m)))continue;
     const p=ms.map(m=>{const s=spots.get(m)||spot(S,m,ox,oy);return[(s[0]+s[2])/2,(s[1]+s[3])/2]}),inn=[0],rest=p.map((_,i)=>i).slice(1);
     while(rest.length){let b=null;for(const i of inn)for(const j of rest){const d=Math.hypot(p[i][0]-p[j][0],p[i][1]-p[j][1]);if(!b||d<b[0])b=[d,i,j]}bones.push([p[b[1]],p[b[2]]]);inn.push(b[2]);rest.splice(rest.indexOf(b[2]),1)}}
+  // names glide when a zoom step moves them, and fade if one has to come or go. The thin lines go under the stops
+  const dt=Math.min(60,now-lastFrame||16),still1=still.matches||!lastFrame,glide=still1?1:1-Math.exp(-dt/70),text=[],thread=new Path2D();let moving=false,threads=0;for(const v of shown.values())v.on=false;
+  for(const l of lay.labels){const v=shown.get(l.key);if(v){if(v.l.m!==l.m){v.x=l.dx;v.y=l.dy}v.l=l;v.on=true}else shown.set(l.key,{l,x:l.dx,y:l.dy,a:still1?1:0,on:true})}
+  for(const[key,v]of shown){v.a=clamp(v.a+(v.on?1:-1)*dt/(still.matches?1:150));if(!v.on&&!v.a||v.l.m.c!==N.C[v.l.m.c.id]){shown.delete(key);continue}if((v.on&&v.a<1)||!v.on)moving=true;
+    const l=v.l;if(v.x!==l.dx||v.y!==l.dy){v.x=lerp(v.x,l.dx,glide);v.y=lerp(v.y,l.dy,glide);if(Math.abs(v.x-l.dx)+Math.abs(v.y-l.dy)<.4){v.x=l.dx;v.y=l.dy}else moving=true}
+    const s=spots.get(l.m);if(!s)continue;const g=l.lead?k/l.k0-1:0,px=(s[0]+s[2])/2,py=(s[1]+s[3])/2,gx=g&&l.lead[0]*g,gy=g&&l.lead[1]*g,x=px+v.x+gx,y=py+v.y+gy;if(x>W+4||x+l.w<-4||y>H+4||y+l.h<-4)continue;
+    text.push([l,x,y,v.a]);if(l.lead&&v.on){threads++;thread.moveTo(px,py);thread.lineTo(px+l.lead[0]+gx+v.x-l.dx,py+l.lead[1]+gy+v.y-l.dy)}}
+  if(threads){cx.lineCap='butt';cx.lineWidth=2.6;cx.strokeStyle=C_.halo;cx.stroke(thread);cx.lineWidth=.9;cx.strokeStyle=C_.ink;cx.stroke(thread);cx.lineCap='round'}
   const caps=new Path2D(),links=new Path2D();
   for(const[a,b]of bones){links.moveTo(a[0],a[1]);links.lineTo(b[0],b[1])}
   for(const[m,s]of spots){caps.moveTo(s[0],s[1]);caps.lineTo(s[2]+.01,s[3])}
@@ -339,15 +411,12 @@ function draw(now){
   cx.strokeStyle='#fff';cx.lineWidth=r*1.1;cx.stroke(links);cx.lineWidth=2*r;cx.stroke(caps);
   // line ends
   for(const e of lay.ends){const s=spots.get(e.m);if(!s)continue;let x=(s[0]+s[2])/2+e.dx;const y=(s[1]+s[3])/2+e.dy;for(const t of e.t){const w=e.d;cx.fillStyle=C_.land;cx.beginPath();cx.roundRect(x-1.2,y-1.2,w+2.4,e.d+2.4,e.d);cx.fill();drawBullet(x,y,e.d,t);x+=w+1.5}}
-  // names, fading in and out as the zoom changes
-  const dt=Math.min(60,now-lastFrame||16);let moving=false;for(const v of shown.values())v.on=false;
-  for(const l of lay.labels){const v=shown.get(l.key);if(v){v.l=l;v.on=true}else shown.set(l.key,{l,a:still.matches||!lastFrame?1:0,on:true})}
-  for(const[key,v]of shown){v.a=clamp(v.a+(v.on?1:-1)*dt/(still.matches?1:150));if(!v.on&&!v.a){shown.delete(key);continue}if((v.on&&v.a<1)||!v.on)moving=true;
-    const l=v.l;if(l.m.c!==N.C[l.m.c.id]){shown.delete(key);continue}
-    const s=spots.get(l.m);if(!s)continue;let x=(s[0]+s[2])/2+l.dx,y=(s[1]+s[3])/2+l.dy;cx.globalAlpha=v.a;
-    cx.textBaseline='alphabetic';cx.textAlign=l.al==='c'?'center':l.al==='r'?'right':'left';const tx=l.al==='c'?x+l.w/2:l.al==='r'?x+l.w:x;
-    for(const t of l.ls){y+=l.lh;halo(t,tx,y-l.fs*.2,l.f,C_.ink)}
-    y+=1;for(let a=0;a<l.bl.length;a+=l.per){const row=l.bl.slice(a,a+l.per),w=row.reduce((q,t)=>q+l.bd+1.5,-1.5);let bx=l.al==='c'?tx-w/2:l.al==='r'?tx-w:x;for(const t of row)bx+=drawBullet(bx,y+1,l.bd,t)+1.5;y+=l.bd+2}}
+  // names. The pale edge is only for names that cross a line, and waits until you stop moving if the phone is struggling
+  const plain=slow>10&&(ps.size>0||anim);cx.textBaseline='alphabetic';let font='';
+  for(const[l,x,y0,a]of text){cx.globalAlpha=a;cx.textAlign=l.al==='c'?'center':l.al==='r'?'right':'left';const tx=l.al==='c'?x+l.w/2:l.al==='r'?x+l.w:x;let y=y0;if(l.f!==font)cx.font=font=l.f;
+    if(l.q>0&&!plain){cx.lineWidth=1.1+l.fs*.2;cx.strokeStyle=C_.halo;cx.lineJoin='round';l.ls.forEach((t,i)=>cx.strokeText(t,tx,y+l.lh*(i+1)-l.fs*.27))}
+    cx.fillStyle=C_.ink;for(const t of l.ls){y+=l.lh;cx.fillText(t,tx,y-l.fs*.27)}
+    if(l.bl.length){font='';const al=cx.textAlign;y+=1;for(let i=0;i<l.bl.length;i+=l.per){const row=l.bl.slice(i,i+l.per),w=row.length*(l.bd+1.5)-1.5;let bx=al==='center'?tx-w/2:al==='right'?tx-w:x;for(const t of row)bx+=drawBullet(bx,y+1,l.bd,t)+1.5;y+=l.bd+2}}}
   cx.globalAlpha=1;
   // selected station, your position, zoom ring
   if(sel)for(const m of N.byGroup.get(sel)||[]){const s=spots.get(m)||spot(S,m,ox,oy);cx.beginPath();cx.moveTo(s[0],s[1]);cx.lineTo(s[2]+.01,s[3]);cx.strokeStyle='#2f7de1';cx.lineWidth=2*r+11;cx.globalAlpha=.35;cx.stroke();cx.globalAlpha=1;cx.lineWidth=2*r+5;cx.stroke();cx.strokeStyle='#fff';cx.lineWidth=2*r;cx.stroke()}
@@ -356,7 +425,7 @@ function draw(now){
   lastFrame=now;return moving}
 function frame(now){
   if(anim){const t=clamp((now-anim.t0)/anim.ms);anim.step(t);if(!anim.free)keepIn();dirty=true;if(t>=1){const d=anim.done;anim=null;d&&d()}}
-  if(dirty&&W){dirty=false;try{if(draw(now))dirty=true}catch(e){console.error(e)}}
+  if(dirty&&W){dirty=false;const gap=now-lastFrame;if(gap<200)slow=clamp(slow+(gap>26?2:-1),0,40);try{if(draw(now))dirty=true}catch(e){console.error(e)}}
   requestAnimationFrame(frame)}
 
 /* ---------- touch ---------- */
@@ -400,9 +469,8 @@ function tapped(x,y){
   const N=net(period()),S=spread(N,cam.k),ox=W/2-cam.x*cam.k,oy=H/2-cam.y*cam.k;let best=null;
   const seg=(ax,ay,bx,by)=>{const dx=bx-ax,dy=by-ay,L=dx*dx+dy*dy,t=L?clamp(((x-ax)*dx+(y-ay)*dy)/L):0;return Math.hypot(x-ax-t*dx,y-ay-t*dy)};
   for(const m of N.marks){if(focus&&!m.r.includes(focus))continue;const s=spot(S,m,ox,oy),d=seg(...s);if(d<24&&(!best||d<best[0]))best=[d,m.g]}
-  const lay=layout(N,stepOf(S.z),focus);
-  if(!best||best[0]>10)for(const l of lay.labels){const s=spot(S,l.m,ox,oy),a=(s[0]+s[2])/2+l.dx,b=(s[1]+s[3])/2+l.dy;if(x>a-4&&x<a+l.w+4&&y>b-2&&y<b+l.h+2){best=[0,l.g];break}}
-  if(best&&S.z>.9)return openStation(best[1]);
+  let name=null;for(const l of layout(N,stepOf(S.z),focus).labels){const s=spot(S,l.m,ox,oy),g=l.lead?cam.k/l.k0-1:0,a=(s[0]+s[2])/2+l.dx+(g&&l.lead[0]*g),b=(s[1]+s[3])/2+l.dy+(g&&l.lead[1]*g),d=Math.hypot(Math.max(a-x,0,x-a-l.w),Math.max(b-y,0,y-b-l.h));if(d<5&&(!name||d<name[0]))name=[d,l.g]}
+  if(best&&best[0]<11&&S.z>.9)return openStation(best[1]);if(name)return openStation(name[1]);if(best&&S.z>.9)return openStation(best[1]);
   let line=null;for(const c of N.C)for(let i=0;i<c.r.length;i++){if(c.bb[2]*cam.k+ox<x-30||c.bb[0]*cam.k+ox>x+30||c.bb[3]*cam.k+oy<y-30||c.bb[1]*cam.k+oy>y+30)continue;const a=points(S,c,i,ox,oy);for(let j=0;j<a.length-2;j+=2){const d=seg(a[j],a[j+1],a[j+2],a[j+3]);if(d<13&&(!line||d<line[0]))line=[d,c.r[i]]}}
   if(line)return openLine(line[1],false);
   closeSheet()}
@@ -411,7 +479,7 @@ function tapped(x,y){
 const FEED='https://api-endpoint.mta.info/Dataservice/mtagtfsfeeds/camsys%2Fsubway-alerts.json',EVERY=60000,OFFLINE_EVERY=5000;
 const status={list:[],line:new Map(),at:0,mode:'wait',seen:null};        // mode: wait, live, example, off (no connection, alerts hidden)
 const kind=t=>/no scheduled service/i.test(t)?'off':/part\w*\W+suspend/i.test(t)?'part':/suspend/i.test(t)?'out':/delay|slow speed|cancel/i.test(t)?'delay':/station notice|special notice|information|boarding change|extra|transfer|schedule$/i.test(t)?'info':'change';
-const RANK={out:5,part:4,delay:3,change:2,off:1,info:0},SERIOUS=new Set(['out','part','delay']),SHUT=new Set(['out','part']);
+const RANK={out:5,part:4,delay:3,change:2,off:1,info:0},SERIOUS=new Set(['out','part','delay']);
 const title=t=>{t=t.replace(/^planned\s*-\s*/i,'').toLowerCase();return t.charAt(0).toUpperCase()+t.slice(1)};
 const say=o=>{const l=o&&o.translation;if(!l||!l.length)return'';return(l.find(t=>t.language==='en')||l[0]).text||''};
 function readFeed(j){                                                    // MTA service alerts (GTFS-realtime as JSON) to a simple list
@@ -431,19 +499,7 @@ function apply(list,at,mode){
   if(mode==='live'){const now=cur.filter(a=>SERIOUS.has(a.cat)&&!a.soon&&!/^planned/i.test(a.type));
     if(status.seen){const a=now.find(a=>!status.seen.has(a.id.replace(/:\d+$/,''))&&(!opt.mine.length||Object.keys(a.lines).some(r=>opt.mine.includes(r))));if(a)toast(a)}
     status.seen=new Set([...(status.seen||[]),...now.map(a=>a.id.replace(/:\d+$/,''))])}
-  Object.assign(status,{list:cur,raw:list,line,at,mode});ranges.clear();dirty=true;drawBar();if(view)view()}
-const ranges=new Map();
-function outRange(N,c,r){                                                // the stretch of a bundle where a line is suspended
-  const s=status.line.get(r);if(!s||!SHUT.has(s.cat))return null;const key=N.p+r;
-  if(!ranges.has(key)){const o=new Map(),al=s.alerts.filter(a=>SHUT.has(a.cat)),stops=new Set(al.flatMap(a=>a.stops[r]||[]));
-    const mine=N.C.filter(q=>q.r.includes(r));
-    if(al.some(a=>!(a.stops[r]||[]).length))for(const q of mine)o.set(q,[0,q.n-1]);
-    else{const hit=new Map();for(const m of N.marks)if(m.r.includes(r)&&m.stops.some(t=>stops.has(t))){const h=hit.get(m.c)||[1e9,-1];h[0]=Math.min(h[0],m.v);h[1]=Math.max(h[1],m.v);hit.set(m.c,h)}
-      const near=(q,e)=>(e?q.j1:q.j0).ends.some(t=>t.c!==q&&t.c.r.includes(r)&&hit.has(t.c));
-      for(const[q,h]of hit){const a=near(q,0)?0:h[0],b=near(q,1)?q.n-1:h[1];if(b>a)o.set(q,[a,b])}
-      for(const q of mine)if(!hit.has(q)&&near(q,0)&&near(q,1))o.set(q,[0,q.n-1])}
-    ranges.set(key,o)}
-  return ranges.get(key).get(c)||null}
+  Object.assign(status,{list:cur,raw:list,line,at,mode});dirty=true;drawBar();if(view)view()}
 let polling=false,lastTry=0,misses=0;
 async function poll(){
   if(polling||document.hidden)return;polling=true;lastTry=Date.now();
@@ -466,15 +522,25 @@ let shownPer;function tick(){const p=period();if(p!==shownPer){shownPer=p;$('#pe
 const byOrder=l=>RID.filter(r=>l.includes(r));
 function having(cat){return byOrder([...status.line].filter(([,s])=>s.cat===cat).map(([r])=>r))}
 function fresh(){const t=status.at&&when(status.at);return{live:'Live, checked '+t,example:'Example from '+dhm.format(status.at*1000)+', not live',off:'Offline. Alerts are hidden.',wait:'Checking for alerts'}[status.mode]}
+const icon=p=>`<svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true">${p}</svg>`,FLAG={
+  bad:icon('<circle cx="13" cy="13" r="11.5" fill="#d82233"/><path d="M7 13h12" stroke="#fff" stroke-width="4"/>'),
+  warn:icon('<path d="M13 3 24.2 22.5H1.800z" fill="#f6bc26" stroke="#141414" stroke-width="1.8" stroke-linejoin="round"/><path d="M13 9.5v6" stroke="#141414" stroke-width="2.6" stroke-linecap="round"/><circle cx="13" cy="19" r="1.500" fill="#141414"/>'),
+  ok:icon('<circle cx="13" cy="13" r="11.5" fill="#00853e"/><path d="m7.800 13.400 3.600 3.600 7-7.400" fill="none" stroke="#fff" stroke-width="2.800" stroke-linecap="round" stroke-linejoin="round"/>'),
+  off:icon('<g fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round"><path d="M3 10.500a15 15 0 0 1 5-3.300M12.500 6A15 15 0 0 1 23 10.500M6.700 14.500a9.500 9.500 0 0 1 4-2.300M15.800 12.500a9.500 9.500 0 0 1 3.500 2M4 4l18 18"/></g><circle cx="13" cy="19.500" r="1.900" fill="currentColor"/>'),
+  wait:icon('<g fill="currentColor"><circle cx="5.500" cy="13" r="2"/><circle cx="13" cy="13" r="2"/><circle cx="20.500" cy="13" r="2"/></g>')};
 function drawBar(){
-  const most=Math.max(4,Math.floor(((sideways.matches?354:Math.min(W||360,584))-194)/30)),row=(t,l)=>{const s=l.length>most?l.slice(0,most-1):l;return`<span class="row"><b>${t}</b><span>${s.map(r=>bullet(r)).join('')}${s.length<l.length?`<span class="more">+${l.length-s.length}</span>`:''}</span></span>`};
+  const most=Math.max(4,Math.floor(((sideways.matches?330:Math.min((W||360)-24,420))-164)/30)),row=(t,l)=>{const s=l.length>most?l.slice(0,most-1):l;return`<span class="row"><b>${t}</b><span>${s.map(r=>bullet(r)).join('')}${s.length<l.length?`<span class="more">+${l.length-s.length}</span>`:''}</span></span>`};
   const mine=opt.mine,first=l=>[...l.filter(r=>mine.includes(r)),...l.filter(r=>!mine.includes(r))],out=first(having('out')),part=first(having('part')),slow=first(having('delay')),chg=first(having('change')),h=[];
   $('#bar').classList.toggle('off',status.mode==='off');
   if(status.mode==='off');else if(status.mode==='wait')h.push(`<span class="row"><b style="width:auto">Line status</b></span>`);
   else{if(out.length)h.push(row('Suspended',out));if(part.length)h.push(row('Part suspended',part));if(slow.length)h.push(row('Delays',slow));if(!h.length)h.push(`<span class="row"><b style="width:auto">No delays reported</b></span>`);if(chg.length&&h.length<3)h.push(row('Changes',chg))}
-  $('#bar').innerHTML=h.join('')+`<small><i class="dot${status.mode==='live'?' on':''}"></i>${esc(fresh())}</small>`;
-  const words=(t,l)=>l.length?`${t}: ${l.map(short).join(', ')}. `:'';$('#bar').setAttribute('aria-label','Line status. '+words('Suspended',out)+words('Part suspended',part)+words('Delays',slow)+words('Changes',chg)+fresh()+'. Opens the full list.');
-  const b=$('#bar').offsetHeight;document.documentElement.style.setProperty('--barh',b+'px');inset.bottom=b+20;inset.top=$('#top').offsetTop;if(lastFrame&&!ps.size&&!anim)settle()}
+  $('#bar').innerHTML=h.join('')+`<small><i class="dot${status.mode==='live'?' on':''}"></i>${esc(fresh())}${status.mode==='off'||status.mode==='wait'?'':'<u>All alerts</u>'}</small>`;
+  const words=(t,l)=>l.length?`${t}: ${l.map(short).join(', ')}. `:'',all=words('Suspended',out)+words('Part suspended',part)+words('Delays',slow),n=out.length+part.length+slow.length,look=status.mode==='off'||status.mode==='wait'?status.mode:out.length+part.length?'bad':n?'warn':'ok';
+  $('#bar').setAttribute('aria-label',(all||'No delays reported. ')+words('Changes',chg)+fresh()+'. Opens the full list.');
+  $('#flag').innerHTML=FLAG[look]+(n?`<span>${n}</span>`:'');$('#flag').setAttribute('aria-label',(status.mode==='off'?'Offline. ':all||(look==='ok'?'No delays reported. ':'Checking for delays. '))+(opt.fold?'Show the delay card':'Minimize the delay card'));
+  $('#flag').setAttribute('aria-expanded',!opt.fold&&!document.body.classList.contains('sheeted'));$('#card').classList.toggle('off',opt.fold);
+  document.documentElement.style.setProperty('--under',(opt.fold?64:72+$('#card').offsetHeight)+'px');if(lastFrame&&!ps.size&&!anim)settle()}
+function fold(v){opt.fold=v;save();drawBar();dirty=true}
 
 /* ---------- sheets ---------- */
 let view=null;const sheet=$('#sheet');
@@ -483,8 +549,8 @@ function card(a,here){
   const rs=byOrder(Object.keys(a.lines)),t=a.soon?`Starts ${when(a.from)}`:a.span||(a.to?`Until ${when(a.to)}`:a.from?`Since ${when(a.from)}`:'');
   return`<div class="al ${a.cat}"><div class="t"><em>${esc(title(a.type))}</em>${rs.map(r=>bullet(r,1)).join('')}</div><p>${withBullets(a.head)}</p>${t?`<p class="mute">${esc(t)}</p>`:''}${a.more?`<details><summary>More detail</summary><p>${withBullets(a.more)}</p></details>`:''}</div>`}
 function show(head,sub,body,redraw){
-  const was=sheet.classList.contains('off');$('#ti').innerHTML=head;$('#sub').innerHTML=sub||'';const box=$('#in'),y=redraw?box.scrollTop:0,open=redraw?[...box.querySelectorAll('details')].map(d=>d.open):[];box.innerHTML=body;box.querySelectorAll('details').forEach((d,i)=>d.open=!!open[i]);box.scrollTop=y;sheet.classList.remove('off');sheet.style.transform='';return was}
-function closeSheet(){sheet.classList.add('off');sheet.style.transform='';view=null;if(sel||focus){sel=null;focus=null}settle();dirty=true;warm()}
+  const was=sheet.classList.contains('off');$('#ti').innerHTML=head;$('#sub').innerHTML=sub||'';const box=$('#in'),y=redraw?box.scrollTop:0,open=redraw?[...box.querySelectorAll('details')].map(d=>d.open):[];box.innerHTML=body;box.querySelectorAll('details').forEach((d,i)=>d.open=!!open[i]);box.scrollTop=y;sheet.classList.remove('off');sheet.style.transform='';if(was){document.body.classList.add('sheeted');$('#flag').setAttribute('aria-expanded',false)}return was}
+function closeSheet(){sheet.classList.add('off');document.body.classList.remove('sheeted');$('#flag').setAttribute('aria-expanded',!opt.fold);sheet.style.transform='';view=null;if(sel||focus){sel=null;focus=null}settle();dirty=true;warm()}
 const lineButtons=l=>`<div class="bs">${l.map(r=>`<button type="button" data-line="${r}" aria-label="${short(r)} train, ${esc(R[r][2])}">${bullet(r)}</button>`).join('')}</div>`;
 function openStation(gid,go=true){
   sel=gid;focus=null;const render=again=>{
@@ -496,7 +562,7 @@ function openStation(gid,go=true){
       `<h3>${{day:'Trains on weekdays',wknd:'Trains on weekends',night:'Trains late at night'}[N.p]}</h3>${here.length?lineButtons(here):'<p class="mute">None at this time.</p>'}`+
       times.map(([p,l])=>`<h3>${p?{day:'Also on weekdays',wknd:'Also on weekends',night:'Also late at night'}[p]:'Also at other times'}</h3>${lineButtons(l)}`).join('')+
       (status.mode==='off'?'':`<h3>Alerts here</h3>`)+([...local,...big].map(a=>card(a)).join('')||`<p class="mute">${status.mode==='off'?'Alerts are hidden while you are offline.':status.mode==='wait'?'Not loaded yet.':'Nothing reported.'}</p>`)+note(),again)};
-  render();view=()=>render(true);const[x,y]=M.groups[gid];if(go){const off=sxy(x,y),r=room();if(off[0]<r.l+40||off[0]>W-40||off[1]<r.t+30||off[1]>H-r.b-30||cam.k<.09)fly(x,y,Math.max(cam.k,.13))}dirty=true}
+  render();view=()=>render(true);const[x,y]=M.groups[gid];if(go){const off=sxy(x,y),r=room();if(off[0]<r.l+40||off[0]>W-r.r-40||off[1]<r.t+30||off[1]>H-r.b-30||cam.k<.09)fly(x,y,Math.max(cam.k,.13))}dirty=true}
 function openLine(r,go=true){
   focus=r;sel=null;const render=again=>{
     const N=net(period()),s=status.line.get(r),runs=N.running.has(r)||(r==='Z'&&N.p==='day'),al=status.list.filter(a=>r in a.lines),mine=opt.mine.includes(r);
@@ -505,7 +571,7 @@ function openLine(r,go=true){
       `<button type="button" class="btn" data-mine="${r}" aria-pressed="${mine}">${mine?'In my lines':'Add to my lines'}</button><button type="button" class="btn" data-fit="${r}">Show whole line</button>`+
       (al.map(a=>card(a)).join('')||`<p class="mute">${status.mode==='off'?'Alerts are hidden while you are offline.':status.mode==='wait'?'Alerts not loaded yet.':'No alerts for this line.'}</p>`)+`<h3>When it runs</h3><p>${esc(R[r][3])}</p>`+note(),again)};
   render();view=()=>render(true);if(go)fit(r);dirty=true;warm()}
-function fit(r){let N=net(period());if(!N.running.has(r))N=net('day');const l=N.C.filter(c=>c.r.includes(r));if(!l.length)return;const a=Math.min(...l.map(c=>c.bb[0])),b=Math.min(...l.map(c=>c.bb[1])),c=Math.max(...l.map(c=>c.bb[2])),d=Math.max(...l.map(c=>c.bb[3])),q=room();fly((a+c)/2,(b+d)/2,Math.min((W-q.l-70)/(c-a+1),(H-q.t-q.b-50)/(d-b+1),.16))}
+function fit(r){let N=net(period());if(!N.running.has(r))N=net('day');const l=N.C.filter(c=>c.r.includes(r));if(!l.length)return;const a=Math.min(...l.map(c=>c.bb[0])),b=Math.min(...l.map(c=>c.bb[1])),c=Math.max(...l.map(c=>c.bb[2])),d=Math.max(...l.map(c=>c.bb[3])),q=room(),k=Math.min((W-q.l-q.r-160)/(c-a+1),(H-q.t-q.b-70)/(d-b+1),.16);fly((a+c)/2-8/k,(b+d)/2,k)}
 const note=()=>status.mode==='example'?`<p class="mute" style="margin-top:14px">These alerts are a saved example. They turn live once the app has its own web address.</p>`:'';
 function openBoard(){
   focus=null;sel=null;const render=again=>{
@@ -521,9 +587,9 @@ function openSettings(what){
   const render=again=>show(what==='per'?'Which map':'Settings','',
     (what==='per'?'':`<h3>One-finger zoom</h3><p class="mute">Double-tap and hold, then slide.</p><div role="radiogroup" aria-label="One-finger zoom">${o('flip',0,'Slide down to zoom in',!opt.flip)}${o('flip',1,'Slide up to zoom in',opt.flip)}</div><h3>Which map</h3>`)+
     `<div role="radiogroup" aria-label="Which map">${o('per','auto',`Automatic (now ${PER[autoPeriod()].toLowerCase()})`,opt.per==='auto')}${o('per','day','Weekday, 6 AM to 11 PM',opt.per==='day')}${o('per','wknd','Weekend, 6 AM to 11 PM',opt.per==='wknd')}${o('per','night','Late night, 11 PM to 6 AM',opt.per==='night')}</div>`+
-    (what==='per'?'':`<h3>On the map</h3><div class="key2"><svg width="56" height="12" aria-hidden="true"><path d="M4 6h48" stroke="${R.A[0]}" stroke-width="6" stroke-linecap="round"/><path d="M5 6h48" stroke="#fff" stroke-width="2.2" stroke-dasharray="7 7"/></svg>Dashes inside a line: delays<svg width="56" height="12" aria-hidden="true"><path d="M2 6h52" stroke="${R.A[0]}" stroke-width="6" stroke-dasharray="7 7"/></svg>Gaps in a line: out of service<svg width="56" height="16" aria-hidden="true"><path d="M8 8h40" stroke="#141414" stroke-width="13" stroke-linecap="round"/><path d="M8 8h40" stroke="#fff" stroke-width="9" stroke-linecap="round"/></svg>Joined stations: free transfer</div>${offlineCopy?`<h3>Offline use</h3><p class="mute">${offlineCopy==='saved'?'The map is saved on this phone and opens with no connection. Alerts are hidden until you are back online.':'The map is not saved yet. Open the app again while you have a connection.'}</p>`:''}<p class="mute">Lines and stops from the ${esc(M.feed)}. Alerts from the MTA. This is a personal project, not an MTA app.</p>`),again);
+    (what==='per'?'':`<h3>On the map</h3><div class="key2"><svg width="56" height="16" aria-hidden="true"><path d="M8 8h40" stroke="#141414" stroke-width="13" stroke-linecap="round"/><path d="M8 8h40" stroke="#fff" stroke-width="9" stroke-linecap="round"/></svg>Joined stations: free transfer</div>${offlineCopy?`<h3>Offline use</h3><p class="mute">${offlineCopy==='saved'?'The map is saved on this phone and opens with no connection. Alerts are hidden until you are back online.':'The map is not saved yet. Open the app again while you have a connection.'}</p>`:''}<p class="mute">Lines and stops from the ${esc(M.feed)}. Alerts from the MTA. This is a personal project, not an MTA app.</p>`),again);
   render();view=()=>render(true);dirty=true}
-$('#x').onclick=closeSheet;$('#bar').onclick=openBoard;$('#gear').onclick=()=>openSettings();$('#per').onclick=()=>openSettings('per');
+$('#x').onclick=closeSheet;$('#bar').onclick=openBoard;$('#fold').onclick=()=>fold(true);$('#flag').onclick=()=>{if(document.body.classList.contains('sheeted')){closeSheet();fold(false)}else fold(!opt.fold)};$('#gear').onclick=()=>openSettings();$('#per').onclick=()=>openSettings('per');
 $('#in').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
   if(d.line)openLine(d.line);else if(d.fit)fit(d.fit);
   else if(d.mine){opt.mine=opt.mine.includes(d.mine)?opt.mine.filter(r=>r!==d.mine):[...opt.mine,d.mine];save();drawBar();view&&view()}
@@ -555,9 +621,9 @@ if(!FRAMED&&'serviceWorker'in navigator&&window.isSecureContext){
 /* ---------- start ---------- */
 theme();new ResizeObserver(()=>{const w=W,h=H;resize();if(w!==W||h!==H){drawBar();keepIn()}}).observe(document.body);resize();
 shownPer=period();$('#per').textContent=PER[shownPer];drawBar();
-{const v=saved.pos,ok=v&&isFinite(v.x)&&isFinite(v.y)&&isFinite(v.k);if(ok)Object.assign(cam,{x:v.x,y:v.y,k:v.k});else{cam.k=clamp(W/6000,.058,.11);cam.x=-1300;cam.y=200+(inset.bottom-inset.top)/2/cam.k}if(W)keepIn()}   // first open: Manhattan and downtown Brooklyn
+{const v=saved.at,ok=v&&isFinite(v.x)&&isFinite(v.y)&&isFinite(v.k);if(ok)Object.assign(cam,{x:v.x,y:v.y,k:v.k});else{const r=room();cam.k=clamp(W/6000,.058,.11);cam.x=-500+(r.r-r.l)/2/cam.k;cam.y=700+(r.b-r.t)/2/cam.k}if(W)keepIn()}   // first open: Manhattan and downtown Brooklyn
 requestAnimationFrame(frame);poll();warm();
-window.subway={cam,status,readFeed,apply,opt,net,layout};               // handy in the browser console
+window.subway={cam,status,readFeed,apply,opt,net,layout,spread,spot};               // handy in the browser console
 }
 </script>
 </body>

@@ -53,6 +53,7 @@ def main():
             if net['mode'] == 'up': route.fulfill(status=200, content_type='application/json', headers={'access-control-allow-origin': '*'}, body=json.dumps(feed(net['extra'])))
             elif net['mode'] == 'bad': route.fulfill(status=500, body='')
             else: route.abort()
+        page.add_init_script("window.dashes=0;const p=CanvasRenderingContext2D.prototype,f=p.setLineDash;p.setLineDash=function(a){if(a.length)window.dashes++;return f.call(this,a)}")
         page.route(FEED, answer)
         page.goto('http://127.0.0.1:8123/index.html'); page.wait_for_timeout(2500)
         cdp = ctx.new_cdp_session(page)
@@ -85,28 +86,40 @@ def main():
         reset(); a = zoom(); touch('touchStart', (150, 400), (250, 400))
         for i in range(1, 11): touch('touchMove', (150 - 5 * i, 400), (250 + 5 * i, 400)); wait(16)
         touch('touchEnd'); wait(300); check('pinch zooms in', 1.85 < zoom() / a < 2.15)
-        # how far out you can go: every stop in view, and no further
-        reset(.1, 0, 0)
-        for _ in range(4):
-            touch('touchStart', (40, 400), (350, 400))
-            for i in range(1, 11): touch('touchMove', (40 + 14 * i, 400), (350 - 14 * i, 400)); wait(12)
-            touch('touchEnd'); wait(120)
-        out = page.evaluate('''(()=>{const c=subway.cam,b=document.querySelector('#bar').getBoundingClientRect().top;
-            const p=window.MAP.groups.map(g=>[(g[0]-c.x)*c.k+innerWidth/2,(g[1]-c.y)*c.k+innerHeight/2]),xs=p.map(q=>q[0]),ys=p.map(q=>q[1]);
-            return{k:c.k,l:Math.min(...xs),r:innerWidth-Math.max(...xs),t:Math.min(...ys),b:b-Math.max(...ys)}})()''')
-        check('fully zoomed out, every stop is in view', min(out['l'], out['r'], out['t'], out['b']) >= 10, {k: round(v, 3) for k, v in out.items()})
-        check('and it stops there', out['l'] + out['r'] < 60 or out['t'] + out['b'] < 90)
-        a = page.evaluate('[subway.cam.x,subway.cam.y]'); touch('touchStart', (200, 300))
-        for i in range(1, 9): touch('touchMove', (200 - 15 * i, 300 + 15 * i)); wait(12)
-        touch('touchEnd'); wait(900); b = page.evaluate('[subway.cam.x,subway.cam.y]')
-        check('the map cannot be dragged away', abs(a[0] - b[0]) * out['k'] < 40 and abs(a[1] - b[1]) * out['k'] < 40)
-        page.set_viewport_size({'width': 844, 'height': 390}); wait(500); reset(.001)
-        page.mouse.move(600, 200); page.mouse.wheel(0, 900); wait(500)
-        side = page.evaluate('''(()=>{const c=subway.cam,b=document.querySelector('#bar').getBoundingClientRect().right;
-            const p=window.MAP.groups.map(g=>[(g[0]-c.x)*c.k+innerWidth/2,(g[1]-c.y)*c.k+innerHeight/2]),xs=p.map(q=>q[0]),ys=p.map(q=>q[1]);
-            return[Math.min(...xs)-b,innerWidth-Math.max(...xs),Math.min(...ys),innerHeight-Math.max(...ys)]})()''')
-        check('the same with the phone held sideways', min(side) >= 10, [round(v) for v in side])
+        # Manhattan stands upright: stops on one avenue share a line straight up the screen, and so does the west shore
+        lean = page.evaluate("""(()=>{const M=window.MAP,at=(n,r)=>{const m=M.periods.day.m.find(m=>m[4].some(i=>M.names[i]===n)&&m[3].split(' ').includes(r));return M.groups[m[0]]};
+            const a=at('72 St','C'),b=at('103 St','C'),deg=(p,q)=>Math.atan2(q[0]-p[0],p[1]-q[1])*180/Math.PI;
+            const pts=[];for(const poly of M.land.city)for(const ring of poly){let x=0,y=0;for(let i=0;i<ring.length;i+=2){x+=ring[i];y+=ring[i+1];pts.push([x,y])}}
+            const west=(y0,y1)=>pts.filter(p=>p[1]>y0&&p[1]<y1&&p[0]<-1500).sort((p,q)=>p[0]-q[0])[0];
+            return[deg(a,b),deg(west(-1500,-500),west(-7000,-6000))]})()""")
+        check('avenues run straight up the screen', abs(lean[0]) < 1, round(lean[0], 2)); check("so does Manhattan's west edge", abs(lean[1]) < 5, round(lean[1], 1))
+        # how far out you can go: every stop in view beside the controls, and no further
+        def out_far():
+            reset(.001); page.evaluate("document.querySelector('#cv').dispatchEvent(new WheelEvent('wheel',{deltaY:900,clientX:200,clientY:350,bubbles:true,cancelable:true}))"); wait(700)
+            return page.evaluate("""(()=>{const c=subway.cam,box=q=>document.querySelector(q).getBoundingClientRect(),shut=document.querySelector('#card').classList.contains('off'),side=innerWidth>innerHeight;
+                const l=side?box(shut?'#flag':'#card').right:0,r=side?box('#per').left:innerWidth,t=side?0:box(shut?'#top':'#card').bottom;
+                const p=window.MAP.groups.map(g=>[(g[0]-c.x)*c.k+innerWidth/2,(g[1]-c.y)*c.k+innerHeight/2]),xs=p.map(q=>q[0]),ys=p.map(q=>q[1]);
+                return[Math.min(...xs)-l,r-Math.max(...xs),Math.min(...ys)-t,innerHeight-Math.max(...ys),c.k]})()""")
+        for name, size in (('upright', (390, 844)), ('sideways', (844, 390))):
+            page.set_viewport_size({'width': size[0], 'height': size[1]}); wait(500)
+            for state in ('card open', 'card minimized'):
+                if state == 'card minimized': page.click('#fold'); wait(400)
+                m = out_far(); check(f'fully zoomed out, every stop is in view ({name}, {state})', min(m[:4]) >= 10 and (m[0] + m[1] < 90 or m[2] + m[3] < 90), [round(v) for v in m[:4]])
+            page.click('#flag'); wait(400)
         page.set_viewport_size({'width': 390, 'height': 844}); wait(500)
+        a = page.evaluate('[subway.cam.x,subway.cam.y]'); touch('touchStart', (200, 500))
+        for i in range(1, 9): touch('touchMove', (200 - 15 * i, 500 + 15 * i)); wait(12)
+        touch('touchEnd'); wait(900); b = page.evaluate('[subway.cam.x,subway.cam.y,subway.cam.k]')
+        check('the map cannot be dragged away', abs(a[0] - b[0]) * b[2] < 40 and abs(a[1] - b[1]) * b[2] < 40)
+        # names: all of them from the first view inwards, as many as fit further out, and never on top of each other
+        names = page.evaluate("""()=>{const o={bad:0,min:{}};for(const p of['day','wknd','night']){const N=subway.net(p),all=N.labels.length;for(let s=-6;s<=29;s++){const l=subway.layout(N,s);if(s>=11)o.min[p]=Math.min(o.min[p]??1,l.labels.length/all);if(s===-4)o[p]=l.labels.length;
+            for(const f of[0,.99]){const k=.02*2**((s+f)/6),S=subway.spread(N,k),B=l.labels.map(n=>{const q=subway.spot(S,n.m,0,0),g=n.lead?k/n.k0-1:0,x=(q[0]+q[2])/2+n.dx+(g&&n.lead[0]*g),y=(q[1]+q[3])/2+n.dy+(g&&n.lead[1]*g);return[x,y,x+n.w,y+n.h]});
+            for(let i=0;i<B.length;i++)for(let j=0;j<i;j++)if(Math.min(B[i][2],B[j][2])-Math.max(B[i][0],B[j][0])>2&&Math.min(B[i][3],B[j][3])-Math.max(B[i][1],B[j][1])>2)o.bad++}}}return o}""")
+        check('every station is named from the first view inwards', min(names['min'].values()) == 1, names['min']); check('over 100 names even fully zoomed out', min(names[p] for p in ('day', 'wknd', 'night')) > 100, {p: names[p] for p in ('day', 'wknd', 'night')}); check('names never overlap', names['bad'] == 0, names['bad'])
+        # the delay card folds into the icon and stays that way
+        page.click('#fold'); wait(400); hidden = lambda: page.evaluate("getComputedStyle(document.querySelector('#card')).visibility==='hidden'")
+        top = page.evaluate("document.querySelector('#flag').getBoundingClientRect().top"); check('the card folds into an icon at the top', hidden() and top < 60 and page.inner_text('#flag').strip() == '6', page.inner_text('#flag').strip())
+        wait(500); page.reload(); wait(1500); check('and stays folded next time', hidden()); page.click('#flag'); wait(400); check('tapping the icon brings it back', not hidden())
         check('no search box and no zoom note', page.locator('input').count() == 0 and 'ouble-tap' not in page.inner_text('body'))
         check('no Staten Island Railway or PATH', page.evaluate("!('SI' in window.MAP.routes)&&!window.MAP.path.lines.length&&!window.MAP.boroughs.some(b=>/Staten/.test(b[0]))"))
         x, y = page.evaluate("(()=>{const m=subway.net('day').marks.find(m=>m.stops.includes('635'));return[m.c.x[m.v],m.c.y[m.v]]})()")
@@ -131,6 +144,7 @@ def main():
             wait(500)
             if mode()[0] == 'live': break
         check('alerts return with the connection', mode()[0] == 'live')
+        check('no dashed lines', page.evaluate('window.dashes') == 0)
         check('no script errors', not errors, errors or ''); browser.close()
     print('\n' + (f'{len(failed)} failed' if failed else 'All passed')); sys.exit(bool(failed))
 

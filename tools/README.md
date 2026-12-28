@@ -23,7 +23,7 @@ pip install playwright   # also needs Google Chrome and Node
 python3 tools/test_app.py
 ```
 
-It tries every zoom gesture, how far out the map goes, alerts coming and going, and opening with no connection.
+It tries every zoom gesture, how far out the map goes, station names at every zoom, the delay card, alerts coming and going, and opening with no connection.
 
 ## Other files
 

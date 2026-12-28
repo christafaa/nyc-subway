@@ -1,7 +1,7 @@
 """Write map-data.js, the one file the app reads."""
 import json,datetime
 from paths import WORK,GTFS,REPO
-from proj import world,LON0,LAT0,KX,KY
+from proj import world,LON0,LAT0,KX,KY,TILT
 d=json.load(open(WORK/'raw.json'))
 feed=json.load(open(GTFS/'feed_info.json')); feed=feed[0] if isinstance(feed,list) else feed
 day=lambda s:datetime.datetime.strptime(s,'%Y%m%d').strftime('%-d %b %Y')
@@ -13,7 +13,7 @@ Greenpoint,40.7304,-73.9515|Williamsburg,40.7110,-73.9571|Bushwick,40.6958,-73.9
 Long Island City,40.7447,-73.9485|Astoria,40.7644,-73.9235|Sunnyside,40.7433,-73.9196|Woodside,40.7454,-73.9055|Jackson Heights,40.7557,-73.8831|Corona,40.7498,-73.8628|Flushing,40.7675,-73.8331|Elmhurst,40.7365,-73.8801|Forest Hills,40.7181,-73.8448|Kew Gardens,40.7090,-73.8300|Jamaica,40.7027,-73.7890|Ridgewood,40.7044,-73.9018|Middle Village,40.7174,-73.8743|Richmond Hill,40.6958,-73.8272|Ozone Park,40.6794,-73.8507|Howard Beach,40.6571,-73.8430|Far Rockaway,40.6030,-73.7550|Rockaway Park,40.5800,-73.8420|Bayside,40.7650,-73.7710
 Riverdale,40.9005,-73.9100|Fordham,40.8615,-73.8955|Norwood,40.8780,-73.8790|Tremont,40.8480,-73.8930|Morrisania,40.8290,-73.9065|Mott Haven,40.8091,-73.9229|Hunts Point,40.8094,-73.8830|Soundview,40.8231,-73.8684|Pelham Bay,40.8500,-73.8330|Co-op City,40.8739,-73.8294|Wakefield,40.8960,-73.8521|Throgs Neck,40.8220,-73.8200
 Hoboken,40.7440,-74.0324|Jersey City,40.7200,-74.0540'''
-BORO='Brooklyn,40.6120,-73.9100|Queens,40.7400,-73.7950|The Bronx,40.8230,-73.8180|New Jersey,40.8450,-74.0080'
+BORO='Brooklyn,40.6120,-73.9100|Queens,40.7400,-73.7950|The Bronx,40.8420,-73.8080|New Jersey,40.8000,-74.0120'
 WATER='Hudson River,40.7610,-74.0085|East River,40.7180,-73.9715|Upper Bay,40.6700,-74.0420|Jamaica Bay,40.6120,-73.8450|Atlantic Ocean,40.5560,-73.9200|Flushing Bay,40.7690,-73.8580'
 def pts(s):
     o=[]
@@ -23,11 +23,11 @@ def pts(s):
 J=lambda v:json.dumps(v,separators=(',',':'),ensure_ascii=False)
 L=[]
 L.append(f"// Map data for the subway map app, made by tools/build.sh from the MTA schedule for {span}.")
-L.append('// Positions are whole metres on a plain north-up map; line and land shapes are stored as steps from the point before.')
+L.append('// Positions are whole metres on a true-shape map turned so Manhattan stands upright; line and land shapes are stored as steps from the point before.')
 L.append('window.MAP={')
 L.append(f'feed:"MTA schedule, {span}",')
 L.append('holidays:'+json.dumps(hol)+',')
-L.append('proj:'+J(dict(lon0=LON0,lat0=LAT0,kx=round(float(KX),3),ky=KY))+',')
+L.append('proj:'+J(dict(lon0=LON0,lat0=LAT0,kx=round(float(KX),3),ky=KY,tilt=TILT))+',')
 L.append('path:{lines:[],stops:[]}, // empty on purpose: lets the 28 Dec 2026 version of the app read this file while a phone is part-way through an update')
 L.append('// id: [colour, group, name, when it runs]')
 L.append('routes:{\n'+',\n'.join(J(k)+':'+J([v['c'],v['g'],v['n'],v['d']]) for k,v in d['routes'].items())+'},')

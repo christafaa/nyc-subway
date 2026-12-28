@@ -12,9 +12,10 @@ A New York City subway map for iPhone that runs as a web app. It has one-finger 
 
 ## What it does
 
-- **True shape:** north is up and nothing is stretched, so straight lines look straight. Zooming out stops once every subway stop is in view.
+- **True shape:** nothing is stretched. The map is turned 29 degrees so Manhattan stands upright. Zooming out stops once every subway stop is in view.
+- **Station names at every zoom:** all of them from the opening view inwards. Further out they shrink, and where there isn't room for every name the biggest stations go first.
 - **Zoom with one finger:** double-tap and hold, then slide down to zoom in or up to zoom out. Settings can flip the direction. Pinch, double-tap and two-finger tap work too.
-- **Line status:** reads the MTA's public alerts feed every minute while the app is open. Delayed lines have dashes inside them. Out-of-service stretches have gaps.
+- **Delays:** reads the MTA's public alerts feed every minute while the app is open. The icon at the top left counts the lines with delays or suspensions. Tap it to open the card or fold it away.
 - **Weekday, weekend and late night maps:** switches by New York time, or by hand.
 - **Offline:** the map and station details work with no connection. Alerts are hidden until there is one.
 
