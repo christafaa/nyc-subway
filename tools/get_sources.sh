@@ -8,11 +8,9 @@ npm pack "mta-gtfs-static@${MTA_VERSION:-latest}" --pack-destination tmp --silen
 tar xzf tmp/mta-gtfs-static-*.tgz -C tmp package/gtfs_json.zip
 unzip -o -q -j tmp/package/gtfs_json.zip 'gtfs_json/subway/*.json' -d gtfs
 
-# Which stops belong to one station, and the PATH lines (a dated snapshot of the official feeds)
+# Which stops belong to one station (a dated snapshot of the official list)
 I=https://raw.githubusercontent.com/sm1else-bot/interchange/005aa604bcba0e13007473e04b56d21119b01a43/public/data/new-york
 curl -fsSL "$I/subway/network.json" -o stations.json
-curl -fsSL "$I/commuter-rail/network.json" -o rail.json
-curl -fsSL "$I/commuter-rail/routes.geojson" -o rail.geojson
 
 # Boroughs, big parks and airports (NYC Open Data)
 N=https://raw.githubusercontent.com/dwillis/nyc-maps/master

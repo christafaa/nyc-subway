@@ -43,6 +43,7 @@ def suspended():
 
 def main():
     serve(REPO, 8123)
+    subprocess.run([sys.executable, REPO / 'tools' / 'stamp.py', '--check'], check=True)
     with sync_playwright() as pw:
         browser = pw.chromium.launch(channel='chrome', args=['--no-sandbox', '--disable-gpu'])
         ctx = browser.new_context(viewport={'width': 390, 'height': 844}, device_scale_factor=2, has_touch=True, is_mobile=True)
@@ -70,7 +71,7 @@ def main():
             for i in range(1, 13): touch('touchMove', (x, y + dy * i / 12)); wait(16)
             wait(60); touch('touchEnd'); wait(350)
 
-        check('says the map is saved for offline use', page.inner_text('#hint').startswith('Map saved'))
+        check('says the map is saved for offline use', page.inner_text('#msg').startswith('Map saved'))
         reset(); a = zoom(); slide(110); check('double-tap, hold, slide down zooms in', 1.8 < zoom() / a < 2.3, round(zoom() / a, 2))
         slide(-110); check('slide up zooms back out', .88 < zoom() / a < 1.12)
         page.click('#gear'); page.click('[data-set="flip:1"]'); page.click('#x'); wait(300)
@@ -84,6 +85,30 @@ def main():
         reset(); a = zoom(); touch('touchStart', (150, 400), (250, 400))
         for i in range(1, 11): touch('touchMove', (150 - 5 * i, 400), (250 + 5 * i, 400)); wait(16)
         touch('touchEnd'); wait(300); check('pinch zooms in', 1.85 < zoom() / a < 2.15)
+        # how far out you can go: every stop in view, and no further
+        reset(.1, 0, 0)
+        for _ in range(4):
+            touch('touchStart', (40, 400), (350, 400))
+            for i in range(1, 11): touch('touchMove', (40 + 14 * i, 400), (350 - 14 * i, 400)); wait(12)
+            touch('touchEnd'); wait(120)
+        out = page.evaluate('''(()=>{const c=subway.cam,b=document.querySelector('#bar').getBoundingClientRect().top;
+            const p=window.MAP.groups.map(g=>[(g[0]-c.x)*c.k+innerWidth/2,(g[1]-c.y)*c.k+innerHeight/2]),xs=p.map(q=>q[0]),ys=p.map(q=>q[1]);
+            return{k:c.k,l:Math.min(...xs),r:innerWidth-Math.max(...xs),t:Math.min(...ys),b:b-Math.max(...ys)}})()''')
+        check('fully zoomed out, every stop is in view', min(out['l'], out['r'], out['t'], out['b']) >= 10, {k: round(v, 3) for k, v in out.items()})
+        check('and it stops there', out['l'] + out['r'] < 60 or out['t'] + out['b'] < 90)
+        a = page.evaluate('[subway.cam.x,subway.cam.y]'); touch('touchStart', (200, 300))
+        for i in range(1, 9): touch('touchMove', (200 - 15 * i, 300 + 15 * i)); wait(12)
+        touch('touchEnd'); wait(900); b = page.evaluate('[subway.cam.x,subway.cam.y]')
+        check('the map cannot be dragged away', abs(a[0] - b[0]) * out['k'] < 40 and abs(a[1] - b[1]) * out['k'] < 40)
+        page.set_viewport_size({'width': 844, 'height': 390}); wait(500); reset(.001)
+        page.mouse.move(600, 200); page.mouse.wheel(0, 900); wait(500)
+        side = page.evaluate('''(()=>{const c=subway.cam,b=document.querySelector('#bar').getBoundingClientRect().right;
+            const p=window.MAP.groups.map(g=>[(g[0]-c.x)*c.k+innerWidth/2,(g[1]-c.y)*c.k+innerHeight/2]),xs=p.map(q=>q[0]),ys=p.map(q=>q[1]);
+            return[Math.min(...xs)-b,innerWidth-Math.max(...xs),Math.min(...ys),innerHeight-Math.max(...ys)]})()''')
+        check('the same with the phone held sideways', min(side) >= 10, [round(v) for v in side])
+        page.set_viewport_size({'width': 390, 'height': 844}); wait(500)
+        check('no search box and no zoom note', page.locator('input').count() == 0 and 'ouble-tap' not in page.inner_text('body'))
+        check('no Staten Island Railway or PATH', page.evaluate("!('SI' in window.MAP.routes)&&!window.MAP.path.lines.length&&!window.MAP.boroughs.some(b=>/Staten/.test(b[0]))"))
         x, y = page.evaluate("(()=>{const m=subway.net('day').marks.find(m=>m.stops.includes('635'));return[m.c.x[m.v],m.c.y[m.v]]})()")
         reset(.15, x, y); touch('touchStart', (195, 422)); wait(50); touch('touchEnd'); wait(650)
         check('tap opens the station', opened() and page.inner_text('#ti') == '14 St-Union Sq'); page.click('#x'); wait(300)
@@ -99,7 +124,7 @@ def main():
         net['mode'] = 'up'; later(150000); wait(5600); check('they come back by themselves', mode()[0] == 'live')
         net['mode'] = 'down'; ctx.set_offline(True); wait(700); check('losing the connection hides them at once', mode() == ['off', 0])
         page.reload(); wait(1500); check('opens with no connection', page.title() == 'My subway map' and page.evaluate("subway.net('day').marks.length") > 400)
-        page.fill('#q', 'bedford'); wait(200); page.keyboard.press('Enter'); wait(1000); check('search works offline', page.inner_text('#ti').startswith('Bedford'))
+        reset(.15, x, y); touch('touchStart', (195, 422)); wait(50); touch('touchEnd'); wait(650); check('station details work offline', opened() and 'Trains' in page.inner_text('#in')); page.click('#x'); wait(400)
         net['mode'] = 'up'; ctx.set_offline(False)
         # The phone does not always announce that it is back online, so allow for the app's own retry.
         for _ in range(24):

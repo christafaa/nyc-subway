@@ -83,8 +83,8 @@ def build(period,PT):
     for r in seqs: seqs[r].sort(key=lambda t:(-sum(chains[c]['len'] for c,_ in t[1])))
     return chains,seqs,pats
 # ---- order lines inside each bundle so they peel off on the correct side ----
-GROUP={**dict.fromkeys('123','R'),**dict.fromkeys('456','G'),**dict.fromkeys('ACE','B'),**dict.fromkeys('BDFM','O'),**dict.fromkeys('NQRW','Y'),**dict.fromkeys('JZ','N'),'7':'P','G':'K','L':'L','GS':'S','FS':'S','H':'S','SI':'I'}
-FALL='1 2 3 A C E B D F M N Q R W 4 5 6 J Z G L 7 GS FS H SI'.split()
+GROUP={**dict.fromkeys('123','R'),**dict.fromkeys('456','G'),**dict.fromkeys('ACE','B'),**dict.fromkeys('BDFM','O'),**dict.fromkeys('NQRW','Y'),**dict.fromkeys('JZ','N'),'7':'P','G':'K','L':'L','GS':'S','FS':'S','H':'S'}
+FALL='1 2 3 A C E B D F M N Q R W 4 5 6 J Z G L 7 GS FS H'.split()
 def order(chains,seqs):
     nxt=defaultdict(lambda: defaultdict(set))    # route -> (chain,exit sign) -> next (chain,sign)
     for r,l in seqs.items():

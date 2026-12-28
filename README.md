@@ -12,10 +12,11 @@ A New York City subway map for iPhone that runs as a web app. It has one-finger 
 
 ## What it does
 
+- **True shape:** north is up and nothing is stretched, so straight lines look straight. Zooming out stops once every subway stop is in view.
 - **Zoom with one finger:** double-tap and hold, then slide down to zoom in or up to zoom out. Settings can flip the direction. Pinch, double-tap and two-finger tap work too.
-- **Line status:** reads the MTA's public alerts feed every minute while the app is open. Delayed lines are dotted and out-of-service stretches are dashed.
+- **Line status:** reads the MTA's public alerts feed every minute while the app is open. Delayed lines have dashes inside them. Out-of-service stretches have gaps.
 - **Weekday, weekend and late night maps:** switches by New York time, or by hand.
-- **Offline:** the map, search and station details work with no connection. Alerts are hidden until there is one.
+- **Offline:** the map and station details work with no connection. Alerts are hidden until there is one.
 
 There is no server, no key and no tracking. Your lines and settings stay on your phone.
 
@@ -27,10 +28,10 @@ There is no server, no key and no tracking. Your lines and settings stay on your
 - `manifest.webmanifest` and `icon-*.png`: the Home Screen name and icon
 - `tools/`: scripts that refresh the map data and test the app
 
-Phones pick up a pushed change by themselves, usually the second time the app is opened.
+Run `python3 tools/stamp.py` before pushing a change to the app. Phones look for a new version each time the app opens and switch to it within a few seconds.
 
 ## Data
 
-Lines and stops come from the MTA subway schedule that runs from 1 Nov 2026 to 15 May 2027. Alerts come from the MTA's service alerts feed. PATH lines come from the PATH schedule. Land, parks and shoreline come from NYC Open Data and GSHHG.
+Lines and stops come from the MTA subway schedule that runs from 1 Nov 2026 to 15 May 2027. Alerts come from the MTA's service alerts feed. Land, parks and shoreline come from NYC Open Data and GSHHG.
 
 This is a personal project. It is not made or endorsed by the MTA.

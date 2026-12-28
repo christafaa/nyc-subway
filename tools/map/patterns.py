@@ -5,6 +5,7 @@ from paths import WORK
 T,S,st,sh=pickle.load(open(WORK/'gtfs.pkl','rb'))
 def par(x): return x[:-1] if x[-1] in 'NS' else x
 ALIAS={'6X':'6','7X':'7','FX':'F'}
+SKIP={'SI'}                       # not on this map
 def periods(t):
     s=st[t['trip_id']]; mid=(s[0][2]+s[-1][2])/2/3600; svc=t['service_id']; o=[]
     if svc=='Weekday' and 6.5<=mid<=21: o.append('day')
@@ -14,6 +15,7 @@ def periods(t):
 def patterns(minshare=.10):
     C=defaultdict(Counter); SHP=defaultdict(Counter)
     for t in T.values():
+        if t['route_id'] in SKIP: continue
         r=ALIAS.get(t['route_id'],t['route_id'])
         stops=tuple(par(x[1]) for x in st[t['trip_id']])
         d=t['direction_id']
