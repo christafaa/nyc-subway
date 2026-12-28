@@ -90,6 +90,10 @@ def main():
             wait(60); touch('touchEnd'); wait(350)
 
         check('says the map is saved for offline use', page.inner_text('#msg').startswith('Map saved'))
+        # a tap on that message closes it, and doesn't reach a station that happens to be behind it
+        page.evaluate("""()=>{const b=document.querySelector('#msg').getBoundingClientRect(),m=subway.net('day').marks.find(m=>m.stops.includes('635')),c=subway.cam;c.k=.1;c.x=m.c.x[m.v]-(b.x+b.width/2-innerWidth/2)/c.k;c.y=m.c.y[m.v]-(b.y+b.height/2-innerHeight/2)/c.k;document.querySelector('#cv').dispatchEvent(new WheelEvent('wheel',{deltaY:.01,clientX:200,clientY:300,bubbles:true,cancelable:true}))}""")
+        b = page.locator('#msg').bounding_box(); wait(200); page.touchscreen.tap(b['x'] + b['width'] / 2, b['y'] + b['height'] / 2); wait(700)
+        check('tapping a message closes it and leaves the map alone', not page.is_visible('#msg') and not opened())
         reset(); a = zoom(); slide(110); check('double-tap, hold, slide down zooms in', 1.8 < zoom() / a < 2.3, round(zoom() / a, 2))
         slide(-110); check('slide up zooms back out', .88 < zoom() / a < 1.12)
         page.click('#gear'); page.click('[data-set="flip:1"]'); page.click('#x'); wait(300)
@@ -148,6 +152,21 @@ def main():
         check('names that are showing stay as you zoom in', max(names['blink'].values()) <= 10, names['blink']); check('names never overlap', names['bad'] == 0, names['bad'])
         logos = page.evaluate("[.04,.05,.065,.1].map(k=>{const l=subway.layout(subway.net('day'),subway.stepOf(Math.log2(k/.02))).labels;return[k,Math.round(100*l.filter(n=>n.bl.length).length/l.length)]})")
         check('line logos show well before the first view', logos[0][1] >= 70 and logos[2][1] >= 85 and logos[3][1] >= 92, {k: f'{v}%' for k, v in logos})
+        # lines: side by side where they split or share a street, never through each other's marker, and the stations stay on their spots
+        apart = page.evaluate("""list=>Object.fromEntries(list.map(([name,at,line,far,A,B])=>[name,+Math.min(...[2.8,3.4,4.2,5.2].map(z=>{const N=subway.net('day'),k=.02*2**z,S=subway.spread(N,k),m=N.marks.find(m=>m.r.includes(line)&&m.names.some(i=>window.MAP.names[i]===at)),X=m.c.x[m.v]*k,Y=m.c.y[m.v]*k;
+            const dots=l=>N.C.flatMap(c=>c.r.flatMap((r,i)=>{if(!l.includes(r))return[];const a=subway.points(S,c,i,0,0),o=[];for(let q=2;q<a.length;q+=2){const x=a[q-2],y=a[q-1],u=a[q]-x,v=a[q+1]-y,L=Math.hypot(u,v);for(let t=0;t<L;t+=2)if(Math.hypot(x+u*t/L-X,y+v*t/L-Y)<far*k)o.push([x+u*t/L,y+v*t/L,u/L,v/L,S.cell[c.id][i]])}return o}));
+            const b=dots(B);let least=9;for(const p of dots(A))for(const q of b)if(Math.abs(p[2]*q[2]+p[3]*q[3])>.9)least=Math.min(least,Math.hypot(p[0]-q[0],p[1]-q[1])/Math.min(p[4],q[4]));return least})).toFixed(2)]))""",
+            [['Q leaving N R W at 57 St', '57 St-7 Av', 'Q', 450, ['Q'], ['N', 'R', 'W']], ['S and 7 on 42 St', '5 Av', '7', 300, ['GS'], ['7']], ['A C and E at Chambers St', 'Chambers St', 'A', 500, ['A', 'C'], ['E']],
+             ['B D and N Q on the bridge', 'York St', 'F', 500, ['B', 'D'], ['N', 'Q']], ['1 leaving 2 3 at 96 St', '103 St', '1', 400, ['1'], ['2', '3']], ['F M R E on Queens Blvd', '36 St', 'M', 300, ['R', 'M'], ['F', 'E']]])
+        check('lines that split or share a street run side by side', min(apart.values()) > .8, apart)
+        spots = page.evaluate("""()=>{const o={covered:0,most:0,far:0,all:0,lost:0};for(const p of['day','wknd','night']){const N=subway.net(p);for(const z of[-.5,1,2.5,4,5.5]){const k=.02*2**z,S=subway.spread(N,k);
+            for(const m of N.marks){const s=subway.spot(S,m,0,0),d=Math.hypot((s[0]+s[2])/2-m.c.x[m.v]*k,(s[1]+s[3])/2-m.c.y[m.v]*k)/(S.tot[m.c.id]/m.c.r.length);o.all++;o.most=Math.max(o.most,d);if(d>.6)o.far++;if(Math.max(...m.at)-Math.min(...m.at)>=m.at.length)o.covered++}
+            for(const c of N.C)for(let i=0;i<c.r.length;i++)for(let q=0;q<=9;q++)if(!isFinite(subway.lateral(S,c,i,c.len*q/9)))o.lost++}}return o}""")
+        jogs = page.evaluate("""()=>{const o=[];for(const p of['day','wknd','night']){const N=subway.net(p);for(const z of[1,2.5,3.4,4.2,5.2]){const k=.02*2**z,S=subway.spread(N,k);for(const c of N.C)for(let i=0;i<c.r.length;i++)for(const e of[0,1]){if(c.len*k<6)continue;
+            const l=c.lod[0],j=e?l.n-1:0,g=e?l.n-2:0,at=subway.shift(S,c,i,e?c.len:0,l.nx[j],l.ny[j]),[a,b]=[.02,2/k].map(s=>subway.lateral(S,c,i,e?c.len-s:s));if(Math.abs(a-at[0]*l.sx[g]-at[1]*l.sy[g])>1.2||Math.abs(a-b)>1.6)o.push([p,z,c.r.join(''),c.r[i]].join(' '))}}}return o}""")
+        check('lines run smoothly from one stretch to the next', not jogs, jogs[:5])
+        check('a station marker never covers a line that runs past', spots['covered'] == 0, spots['covered'])
+        check('stations stay on their spots, the lines make way', spots['most'] < 1.6 and spots['far'] < spots['all'] * .01 and spots['lost'] == 0, {k: round(v, 2) for k, v in spots.items()})
         # streets
         on = lambda: page.evaluate("[document.querySelector('#streets').getAttribute('aria-pressed')==='true',subway.roads.state]")
         far_in = lambda: (page.evaluate("Object.assign(subway.cam,{x:-700,y:300,k:9});document.querySelector('#cv').dispatchEvent(new WheelEvent('wheel',{deltaY:-9,clientX:200,clientY:400,bubbles:true,cancelable:true}))"), wait(500), round(zoom(), 2))[2]

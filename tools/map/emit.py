@@ -35,11 +35,11 @@ L.append('// station groups: [x, y, [stop ids]]')
 L.append('groups:[\n'+',\n'.join(J(c) for c in d['cx'])+'],')
 L.append('stops:'+J(d['stop'])+',')
 L.append('names:'+J(d['names'])+',')
-L.append('// for each time of day: c = line bundles [lines left to right, shape]; m = stations [group, bundle, point, lines that stop, names, lines that end here, stop ids]')
+L.append('// for each time of day: c = line bundles [lines left to right, shape]; m = stations [group, bundle, point, lines that stop, names, lines that end here, stop ids]; a = bundles in tunnels next to each other that never cross [bundle, bundle, 1 same way or -1, [metres along the first, along the second, metres apart, above 0 if the second is on the right]]')
 L.append('periods:{')
 for p in('day','wknd','night'):
     q=d['periods'][p]
-    L.append(p+':{c:[\n'+',\n'.join(J([' '.join(c[0]),c[1]]) for c in q['c'])+'],\nm:[\n'+',\n'.join(J([m[0],m[1],m[2],' '.join(m[3]),m[4],' '.join(m[5]),' '.join(m[6])]) for m in q['m'])+']}'+(',' if p!='night' else ''))
+    L.append(p+':{c:[\n'+',\n'.join(J([' '.join(c[0]),c[1]]) for c in q['c'])+'],\nm:[\n'+',\n'.join(J([m[0],m[1],m[2],' '.join(m[3]),m[4],' '.join(m[5]),' '.join(m[6])]) for m in q['m'])+'],\na:[\n'+',\n'.join(J(a) for a in q['a'])+']}'+(',' if p!='night' else ''))
 L.append('},')
 L.append('land:{'+',\n'.join(k+':'+J(v) for k,v in d['geo'].items())+'},')
 L.append('hoods:'+J(pts(HOODS))+',')

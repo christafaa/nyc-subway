@@ -6,7 +6,7 @@ from shapely.geometry import Polygon,LineString,box
 from shapely.ops import unary_union
 from patterns import patterns,S,sh
 from proj import world
-from net import build,order,POS,w,dist,GROUP,FALL
+from net import build,order,untangle,neighbours,POS,w,dist,GROUP,FALL
 net=json.load(open(WORK/'stations.json'))
 cxof={}; 
 for s in net['stations']:
@@ -39,7 +39,7 @@ def nm(s):
     return nidx[s]
 stopname={k:S[k]['stop_name'] for k in sorted(USED)}
 for per in('day','wknd','night'):
-    ch,sq,pats=build(per,PT); order(ch,sq)
+    print(per); ch,sq,pats=build(per,PT); order(ch,sq)
     serve=defaultdict(set)                       # stop -> routes stopping
     for r,l in sq.items():
         for _,_,x in l:
@@ -70,8 +70,11 @@ for per in('day','wknd','night'):
             best=max(cand.items(),key=lambda kv:(sum((s,r) in needs for s in kv[1][1] for r in kv[1][0]),ch[kv[0][0]]['len']))
             (i,j),(rs,ss)=best; got={(s,r) for s in ss for r in rs}&needs
             if not got: print('uncovered',per,needs); break
-            needs-=got; rr=[r for r in ch[i]['o'] if r in rs]
-            marks.append([cxi[cx],i,j,rr,sorted(ss)]); forced[i].add(j)
+            needs-=got; marks.append([cxi[cx],i,j,rs,sorted(ss)]); forced[i].add(j)
+    share=defaultdict(list)
+    for _,i,_,rs,_ in marks: share[i].append(rs)
+    untangle(ch,share)
+    for m in marks: m[3]=[r for r in ch[m[1]]['o'] if r in m[3]]
     # every dot has to sit where the MTA says the station is
     off=sorted(((dist(ch[i]['w'][j],w(POS[s])),stopname[s],s) for _,i,j,_,ss in marks for s in ss),reverse=True)
     assert off[0][0]<15,('drawn too far from the MTA position',off[:5])
@@ -87,7 +90,7 @@ for per in('day','wknd','night'):
                 if e not in inner: leaf[e].add(r)
     outc=[];vmap=[]
     for i,c in enumerate(ch):
-        ix=rdp(c['w'],forced[i],5); vmap.append({k:n for n,k in enumerate(ix)}); outc.append([c['o'],delta([c['w'][k] for k in ix])])
+        ix=rdp(c['w'],forced[i],1.5); vmap.append({k:n for n,k in enumerate(ix)}); outc.append([c['o'],delta([c['w'][k] for k in ix])])
     paths={}
     for r,l in sq.items():
         done=set(); pl=[]
@@ -104,7 +107,7 @@ for per in('day','wknd','night'):
     for cx,i,j,rr,ss in marks:
         term=[r for r in rr if any(r in leaf[s] for s in ss)]
         mk.append([cx,i,vmap[i][j],rr,sorted({nm(stopname[s]) for s in ss}),term,ss])
-    periods[per]=dict(c=outc,p=paths,m=mk)
+    periods[per]=dict(c=outc,p=paths,m=mk,a=neighbours(ch))
     print(per,'chains',len(outc),'pts',sum(len(c[1])//2 for c in outc),'marks',len(mk),'bytes',len(json.dumps(periods[per],separators=(',',':'))))
 # ---- land ----
 land,lake,boro,un=pickle.load(open(WORK/'geo.pkl','rb'))

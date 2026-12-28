@@ -59,7 +59,7 @@ canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;outlin
 <i id="foot"></i>
 
 <style>
-#msg{margin:0;position:absolute;left:50%;transform:translateX(-50%);bottom:calc(var(--sab) + 16px);width:max-content;max-width:calc(100% - 24px);background:var(--panel);border:1px solid var(--edge);border-radius:8px;padding:9px 14px;font-size:15px;line-height:1.3;text-align:center;pointer-events:none}
+#msg{margin:0;position:absolute;left:50%;transform:translateX(-50%);bottom:calc(var(--sab) + 16px);width:max-content;max-width:calc(100% - 24px);background:var(--panel);border:1px solid var(--edge);border-radius:8px;padding:9px 14px;font-size:15px;line-height:1.3;text-align:center;cursor:pointer}
 #card::before,#hd::before{content:"";position:absolute;left:0;right:0;top:7px;height:2px;background:#fff;pointer-events:none}
 #bar .row{display:flex;align-items:center;gap:10px;min-height:30px}
 #bar .row b{flex:none;width:126px;font-size:16px;line-height:1.2}
@@ -144,12 +144,28 @@ function thin(x,y,tol){                                                  // keep
     for(let i=a+1;i<b;i++){const t=L?clamp(((x[i]-x[a])*dx+(y[i]-y[a])*dy)/L):0,d=Math.hypot(x[i]-x[a]-t*dx,y[i]-y[a]-t*dy);if(d>m){m=d;mi=i}}
     if(m>tol){keep[mi]=1;st.push([a,mi],[mi,b])}}
   const o=[];for(let i=0;i<n;i++)if(keep[i])o.push(i);return o}
-const TOL=[0,14,32,75,160];
+const TOL=[0,5,14,32,75,160];
 function level(c,idx){                                                   // points, distances and sideways directions for one detail level
   const n=idx.length,x=idx.map(i=>c.x[i]),y=idx.map(i=>c.y[i]),s=idx.map(i=>c.s[i]),sx=[],sy=[],nx=[],ny=[];
   for(let j=0;j<n-1;j++){const dx=x[j+1]-x[j],dy=y[j+1]-y[j],L=Math.hypot(dx,dy)||1;sx.push(-dy/L);sy.push(dx/L)}
   for(let j=0;j<n;j++){const a=Math.max(0,j-1),b=Math.min(n-2,j);let u=sx[a]+sx[b],v=sy[a]+sy[b];const L=Math.hypot(u,v)||1;u/=L;v/=L;const q=1/Math.max(.62,u*sx[b]+v*sy[b]);nx.push(u*q);ny.push(v*q)}
   return{idx,x,y,s,sx,sy,nx,ny,n}}
+const away=q=>q.e?-1:1;                                                  // is the right-hand side of a bundle also on your right when you leave a node along it?
+function walk({c,e},s){s=e?c.len-s:s;let j=1;while(j<c.n-1&&c.s[j]<s)j++;const t=clamp((s-c.s[j-1])/(c.s[j]-c.s[j-1]));return[lerp(c.x[j-1],c.x[j],t),lerp(c.y[j-1],c.y[j],t)]}
+function split(nd,stops){                                                // where a bundle divides: the stem has all the lines, the limbs are listed from left to right as you leave it
+  const E=nd.ends,ahead=q=>{const[x,y]=walk(q,Math.min(60,q.c.len));return Math.atan2(y-(q.e?q.c.y[q.c.n-1]:q.c.y[0]),x-(q.e?q.c.x[q.c.n-1]:q.c.x[0]))},apart=(a,b)=>Math.abs(Math.atan2(Math.sin(a-b),Math.cos(a-b)));
+  const can=E.filter(a=>E.length>1&&E.every(b=>b===a||b.c.r.every(r=>a.c.r.includes(r)))&&(E.length>2||E.some(b=>b.c.r.length<a.c.r.length))).map(a=>[a,Math.min(...E.filter(b=>b!==a).map(b=>apart(ahead(a),ahead(b))))]).sort((a,b)=>b[1]-a[1]);
+  for(const q of E){q.nd=nd;q.room=q.c.len;for(const m of stops)if(m[1]===q.c.id){const s=q.e?q.c.len-q.c.s[m[2]]:q.c.s[m[2]];if(s<1)q.here=m;else if(s<q.room){q.room=s;q.near=m}}}   // here: the station right at the node. room: how far it is to the first one after that
+  if(!can.length)return;const stem=nd.stem=can[0][0],limbs=nd.limbs=E.filter(q=>q!==stem);
+  const pair=(a,b)=>{const o=[],n=Math.min(150,Math.ceil(Math.min(a.c.len,b.c.len)/10));let sign=0;                                             // metres between two limbs, every 10 m
+    for(let i=0;i<=n;i++){const p=walk(a,i*10),q=walk(b,i*10),u=near(b,p,i*10),v=near(a,q,i*10),d=Math.min(u[0],v[0]);o.push(d);if(!sign&&d>12)sign=u[1]<0?-1:1}return[o,sign||(place(a)<place(b)?1:-1)]};
+  const near=({c,e},[x,y],s)=>{let b=[1e9,0];for(let j=1;j<c.n;j++){const t0=e?c.len-c.s[j]:c.s[j-1],t1=e?c.len-c.s[j-1]:c.s[j];if(t1<s-250||t0>s+250)continue;const ax=c.x[j-1],ay=c.y[j-1],dx=c.x[j]-ax,dy=c.y[j]-ay,L=dx*dx+dy*dy||1,t=clamp(((x-ax)*dx+(y-ay)*dy)/L),d=Math.hypot(x-ax-t*dx,y-ay-t*dy);if(d<b[0])b=[d,(dy*(x-ax)-dx*(y-ay))*(e?-1:1)]}return b};   // the second number is above 0 if c is on the right
+  const order=(c,right)=>c.r.map((_,i)=>right>0?i:c.r.length-1-i),L=order(stem.c,-away(stem)),place=q=>q.c.r.reduce((t,r)=>t+L.indexOf(stem.c.r.indexOf(r)),0)/q.c.r.length;   // two that share one track all the way keep the order they have in the stem
+  limbs.sort((a,b)=>-pair(a,b)[1]);for(let i=0;i<limbs.length;i++){limbs[i].gaps=[];if(i){const g=pair(limbs[i-1],limbs[i])[0];limbs[i-1].gaps.push([g,limbs[i]]);limbs[i].gaps.push([g,limbs[i-1]])}}
+  // lines of one colour look the same, so they never cross here: the leftmost in the stem goes on as the leftmost in the limbs. name: which line it really is, for when one line is picked out
+  nd.name=new Map();nd.like=new Map();
+  for(const g of new Set(stem.c.r.map(r=>R[r][1]))){const to=limbs.flatMap(q=>order(q.c,away(q)).filter(m=>R[q.c.r[m]][1]===g).map(m=>[q,m])),names=to.map(([q,m])=>q.c.r[m]),from=L.filter(i=>names.includes(stem.c.r[i]));
+    to.forEach(([q,m],n)=>{const i=stem.c.r.indexOf(q.c.r[m]);nd.name.set(q.c.id*128+q.e*64+m,i);nd.like.set(q.c.id*128+q.e*64+m,from.length===to.length?from[n]:i)})}}
 const nets={};
 function net(p){
   if(nets[p])return nets[p];
@@ -162,6 +178,8 @@ function net(p){
     c.lod=TOL.map(t=>level(c,t?thin(c.x,c.y,t):c.x.map((_,i)=>i)));
     return c});
   for(const c of C)for(const e of[0,1]){const i=e?c.n-1:0,k=c.x[i]+','+c.y[i];if(!nodes.has(k))nodes.set(k,{id:nodes.size,ends:[]});const nd=nodes.get(k);nd.ends.push({c,e});c[e?'j1':'j0']=nd}
+  for(const c of C){c.stops=[];c.beside=[]}for(const m of src.m){m.c=C[m[1]];m.c.stops.push(m)}for(const a of src.a)for(const i of[0,1])C[a[i]].beside.push(a);
+  for(const nd of nodes.values())split(nd,src.m);
   const marks=src.m.map((m,i)=>({i,g:m[0],c:C[m[1]],v:m[2],r:m[3].split(' '),names:m[4],term:m[5]?m[5].split(' '):[],stops:m[6].split(' ')}));
   const byGroup=new Map();for(const m of marks){m.at=m.r.map(r=>m.c.r.indexOf(r));if(!byGroup.has(m.g))byGroup.set(m.g,[]);byGroup.get(m.g).push(m)}
   // one label per name in a station group
@@ -251,7 +269,7 @@ function streetStep(N,lay){
   const box=(x,y,w,h)=>{const b=[x,y,x+w,y+h];for(let j=Math.floor(y/C);j<=Math.floor((y+h)/C);j++)for(let i=Math.floor(x/C);i<=Math.floor((x+w)/C);i++)add(boxes,i,j,b)};
   for(const l of lay.labels){const p=spot(S,l.m,0,0);box((p[0]+p[2])/2+l.dx-2,(p[1]+p[3])/2+l.dy-1,l.w+4,l.h+2)}for(const e of lay.ends){const p=spot(S,e.m,0,0);box((p[0]+p[2])/2+e.dx-1,(p[1]+p[3])/2+e.dy-1,e.w+2,e.d+2)}
   for(const m of N.marks){if(focus&&!m.r.includes(focus))continue;const p=spot(S,m,0,0),r=dotSize(S.z)+2;box(Math.min(p[0],p[2])-r,Math.min(p[1],p[3])-r,Math.abs(p[0]-p[2])+2*r,Math.abs(p[1]-p[3])+2*r)}for(const[t,x,y,f]of[...lay.boro,...lay.hoods,...lay.sea]){const w=measure(t,f);box(x*k-w/2-3,y*k-9,w+6,18)}
-  for(const c of N.C){const l=c.lod[S.L],h=S.tot[c.id]/2;for(let j=0;j<l.n-1;j++){const g=[l.x[j]*k,l.y[j]*k,l.x[j+1]*k,l.y[j+1]*k,h],n=Math.max(1,Math.ceil(Math.hypot(g[2]-g[0],g[3]-g[1])/C));let was;for(let a=0;a<=n;a++){const i=Math.floor(lerp(g[0],g[2],a/n)/C),q=Math.floor(lerp(g[1],g[3],a/n)/C),at=i+','+q;if(at!==was)for(let y=q-1;y<=q+1;y++)for(let x=i-1;x<=i+1;x++)add(rails,x,y,g);was=at}}}
+  for(const c of N.C){const l=c.lod[S.L];for(let j=0;j<l.n-1;j++){const h=Math.max(...[0,.5,1].flatMap(t=>flank(S,c,lerp(l.s[j],l.s[j+1],t))).map(Math.abs)),g=[l.x[j]*k,l.y[j]*k,l.x[j+1]*k,l.y[j+1]*k,h],n=Math.max(1,Math.ceil(Math.hypot(g[2]-g[0],g[3]-g[1])/C));let was;for(let a=0;a<=n;a++){const i=Math.floor(lerp(g[0],g[2],a/n)/C),q=Math.floor(lerp(g[1],g[3],a/n)/C),at=i+','+q;if(at!==was)for(let y=q-1;y<=q+1;y++)for(let x=i-1;x<=i+1;x++)add(rails,x,y,g);was=at}}}
   // each street has the same resting places for its name at every zoom, with more in between as you get closer, and one near each end
   for(const l of roads.lines){if(l.c>1&&S.z<3.15||l.c&&S.z<2.3)continue;if(!l.s){l.s=[0];for(let i=1;i<l.x.length;i++)l.s.push(l.s[i-1]+Math.hypot(l.x[i]-l.x[i-1],l.y[i]-l.y[i-1]))}
     const len=l.s[l.s.length-1];if(len*k<34)continue;const m=clamp(Math.floor(Math.log2(len*k/150)),1,9),n=2**m,d=len/n;for(let j=0;j<=n;j++){const a=j?j<n?d*j:len-d*.3:d*.3,[x,y]=along(l,a),t=Math.floor(x/TILE)+','+Math.floor(y/TILE);let o=anchors.get(t);if(!o)anchors.set(t,o=[]);o.push([l.c*10+(j%n?j&1?m:m-Math.log2(j&-j):m+1),l,a,d])}}
@@ -294,43 +312,96 @@ function ground(k,z,busy){
 
 /* ---------- how lines sit side by side at a zoom ---------- */
 function spread(N,k){
-  const z=zoomOf(k),t=smooth((z-1.9)/1.1),q=clamp((z-2.5)/2.2),full=lerp(3.5,6.2,q),gap=lerp(.7,1.4,q),grow=1+.34*clamp(z,-.6,3),off=[],wid=[],tot=[];
+  const z=zoomOf(k),t=smooth((z-1.9)/1.1),q=clamp((z-2.5)/2.2),full=lerp(3.5,6.2,q),gap=lerp(.7,1.4,q),grow=1+.34*clamp(z,-.6,3),off=[],wid=[],tot=[],cell=[];
   for(const c of N.C){const n=c.r.length,o=[],s=[],w=[];let sum=0;
     for(let i=0;i<n;i++){const m=c.same[i],low=(1.9+.62*(m-1))*grow/m;w.push(lerp(low,full+gap,t));s.push(lerp(low+(m>1?.4:0),full,t));sum+=w[i]}
     let a=-sum/2;for(let i=0;i<n;i++){o.push(a+w[i]/2);a+=w[i]}
-    off.push(o);wid.push(s);tot.push(sum)}
+    off.push(o);wid.push(s);tot.push(sum);cell.push(w)}
   let L=0;while(L<TOL.length-1&&TOL[L+1]<=.7/k)L++;
-  return{N,k,z,off,wid,tot,L,D:lerp(12,40,clamp(z/4)),J:new Map()}}
-function joint(S,nd,r){                                                  // where a line crosses from one bundle to the next
-  const key=nd.id+r;let v=S.J.get(key);if(v)return v;let x=0,y=0,n=0;
-  for(const{c,e}of nd.ends){const i=c.r.indexOf(r);if(i<0)continue;const l=c.lod[S.L],j=e?l.n-1:0,o=S.off[c.id][i];x+=l.nx[j]*o;y+=l.ny[j]*o;n++}
-  S.J.set(key,v=[x/n,y/n,n]);return v}
-function shift(S,c,i,s,nx,ny){                                           // sideways offset in pixels at distance s along a bundle
-  const o=S.off[c.id][i],D=Math.min(S.D/S.k,c.len*.48);let x=nx*o,y=ny*o,j,u;
-  if(s<D){j=joint(S,c.j0,c.r[i]);u=1-s/D}else if(c.len-s<D){j=joint(S,c.j1,c.r[i]);u=1-(c.len-s)/D}
-  if(j&&j[2]>1){u*=u;x=lerp(x,j[0],u);y=lerp(y,j[1],u)}
-  return[x,y]}
-function points(S,c,i,ox,oy,from=0,to=c.n-1){
-  const part=from>0||to<c.n-1,l=c.lod[part?0:S.L],k=S.k,D=Math.min(S.D/k,c.len*.48),st=S.z<1.7?[.45,1]:[.2,.45,.7,1],cut=[],o=[];
-  if(c.j0.ends.length>1)for(const u of st)cut.push(D*u);
-  if(c.j1.ends.length>1)for(let a=st.length-1;a>=0;a--)cut.push(c.len-D*st[a]);
-  let m=0;const s0=c.s[from]-.5,s1=c.s[to]+.5;
-  for(let j=0;j<l.n;j++){const s=l.s[j];
-    while(m<cut.length&&cut[m]<s-2){const q=cut[m++];if(!j||q<s0||q>s1)continue;const a=(q-l.s[j-1])/(s-l.s[j-1]),v=shift(S,c,i,q,l.sx[j-1],l.sy[j-1]);o.push(lerp(l.x[j-1],l.x[j],a)*k+ox+v[0],lerp(l.y[j-1],l.y[j],a)*k+oy+v[1])}
-    if(s<s0||s>s1)continue;const v=shift(S,c,i,s,l.nx[j],l.ny[j]);o.push(l.x[j]*k+ox+v[0],l.y[j]*k+oy+v[1])}
-  return o}
-function curve(p,a){                                                     // polyline with rounded corners
-  const n=a.length;if(n<4)return;p.moveTo(a[0],a[1]);
-  for(let i=2;i<n-2;i+=2){const x=a[i],y=a[i+1],ux=x-a[i-2],uy=y-a[i-1],vx=a[i+2]-x,vy=a[i+3]-y,lu=Math.hypot(ux,uy),lv=Math.hypot(vx,vy);
-    if(lu<.01||lv<.01)continue;if(Math.abs(ux*vy-uy*vx)<.04*lu*lv){p.lineTo(x,y);continue}
-    const r=Math.min(16,lu/2,lv/2);p.lineTo(x-ux/lu*r,y-uy/lu*r);p.quadraticCurveTo(x,y,x+vx/lv*r,y+vy/lv*r)}
-  p.lineTo(a[n-2],a[n-1])}
+  return{N,k,z,off,wid,tot,cell,cap:dotSize(z)+rim(z),L,D:lerp(12,40,clamp(z/4)),J:new Map(),P:new Map(),W:new Map(),T:new Map(),F:new Map(),A:new Map(),B:new Map()}}
+function twin(c,e,i,d,f){                                                // which line of bundle d goes on from line i of bundle c, where bundles only pass or cross
+  const r=c.r[i],j=d.r.indexOf(r);if(j<0||focus||c.same[i]<2)return j;const key=[e,i,d.id,f].join();c.twins??=new Map();if(c.twins.has(key))return c.twins.get(key);
+  const both=(p,q)=>p.r.filter(t=>R[t][1]===R[r][1]&&q.r.includes(t)),a=both(c,d),b=both(d,c),n=a.indexOf(r),t=d.r.indexOf(b[e===f?b.length-1-n:n]);c.twins.set(key,t);return t}
+function bend(S,a,b){                                                    // the way sideways at the corner where bundle end a goes over into bundle end b
+  const side=(q,s)=>{const l=q.c.lod[S.L],j=q.e?l.n-2:0;return[l.sx[j]*s,l.sy[j]*s]},p=side(a,-away(a));if(!b)return p;const q=side(b,away(b)),u=p[0]+q[0],v=p[1]+q[1],L=Math.hypot(u,v);if(L<.2)return p;const f=1/L/Math.max(.62,(u*q[0]+v*q[1])/L);return[u*f,v*f]}
+function parting(S,nd){                                                  // at a split: how far the whole stem moves over, and how long each limb takes to settle on its own track
+  let v=S.P.get(nd.id);if(v)return v;const{stem,limbs}=nd,o=S.off[stem.c.id],k=S.k,way=focus?nd.name:nd.like,mid=limbs.map(q=>{const t=q.c.r.map((_,m)=>o[way.get(q.c.id*128+q.e*64+m)]);return-away(stem)*(Math.min(...t)+Math.max(...t))/2});
+  const w0=stem.here?1:1/stem.room**2,m0=stem.here||stem.near;let a=m0?w0*-away(stem)*centred(S,m0,stem.here&&limbs.length>1?9:.5):0,b=w0;limbs.forEach((q,n)=>{const w=q.here?1:1/q.room**2;let t=mid[n];if(q.here){const l=q.here[3].split(' ').map(r=>-away(stem)*o[way.get(q.c.id*128+q.e*64+q.c.r.indexOf(r))]);t=(Math.min(...l)+Math.max(...l))/2}a-=w*t;b+=w});const over=a/b;   // the closer a station is, the more its own lines get their way
+  v={over,limb:new Map()};
+  limbs.forEach((q,n)=>{const need=q.gaps.map(([,z])=>(S.tot[q.c.id]+S.tot[z.c.id])/2/k),turn=Math.min(q.room,Math.max(24,8*Math.abs(mid[n]+over))/k);let i=0,far=turn;
+    for(const[j,[g]]of q.gaps.entries()){for(i=0;i<g.length-1&&g[i]<2*need[j];)i++;far=Math.max(far,g[i]<2*need[j]?1e9:i*10)}
+    v.limb.set(q,{far:Math.min(far,q.room),need,turn,end:far>q.room?Math.min(q.room,Math.max(30/k,turn)):0})});   // end: a station comes first, so be back in place by then
+  S.P.set(nd.id,v);return v}
+function centred(S,m,most=.5){                                           // how far a bundle should move over for a station: the lines that stop there want to run through its spot, but a bundle gives way by half a line at most
+  const c=m.c,o=S.off[c.id],a=m[3].split(' ').map(r=>o[c.r.indexOf(r)]),h=most*S.tot[c.id]/c.r.length;return clamp(-(Math.min(...a)+Math.max(...a))/2,-h,h)}
+function yields(S,me){                                                   // and at a node, to the right for someone who arrives there along `me`
+  const nd=me.nd;if(nd.stem)return nd.stem===me?parting(S,nd).over:0;
+  for(const q of nd.ends)if(q.here&&(q===me||q.c.r.length===me.c.r.length&&q.c.r.every(r=>me.c.r.includes(r))))return(q===me?-away(q):away(q))*centred(S,q.here);return 0}
+function knots(S,c){                                                     // [metres along, how far the bundle moves over there] for every station and both ends
+  let K=S.W.get(c.id);if(!K){K=[0,1].map(e=>{const me=(e?c.j1:c.j0).ends.find(q=>q.c===c&&q.e===e);return[e?c.len:0,-away(me)*yields(S,me)]});for(const m of c.stops){const s=c.s[m[2]];if(s>=1&&c.len-s>=1)K.push([s,centred(S,m)])}K.sort((a,b)=>a[0]-b[0]);S.W.set(c.id,K)}return K}
+function rest(S,c,s){const K=knots(S,c);let j=1;while(j<K.length-1&&K[j][0]<s)j++;const[a,p]=K[j-1],[b,q]=K[j];return p===q?p:lerp(p,q,smooth((s-a)/(b-a||1)))}
+const slack=(S,c,s)=>knots(S,c).reduce((m,q)=>Math.min(m,Math.abs(q[0]-s)),1e9);   // how far it is to a point that has to stay put
+function pushes(S,a){                                                    // two bundles in tunnels next to each other that never cross each move aside a little, so neither covers the other
+  let v=S.A.get(a);if(v)return v;const c=S.N.C[a[0]],d=S.N.C[a[1]],way=a[2];
+  v=a[3].map(([s,t,g])=>{const r=g<0?-1:1,need=(S.tot[c.id]+S.tot[d.id])/2+1-Math.abs(g)*S.k-r*(way*rest(S,d,t)-rest(S,c,s));if(need<=0)return[0,0];
+    const A=.2*slack(S,c,s)*S.k,B=.2*slack(S,d,t)*S.k,q=Math.min(B,need-Math.min(A,need/2));return[-r*Math.min(A,need-q),r*way*q]});S.A.set(a,v);return v}
+function aside(S,c,a){                                                   // the same for one of the two: [metres along, how far], in order, ending in nothing
+  const u=a[0]===c.id?0:1,o=pushes(S,a).map((p,i)=>[a[3][i][u],p[u]]);if(o[0][0]>o[o.length-1][0])o.reverse();
+  for(const e of[0,1]){const[s,p]=o[e?o.length-1:0],far=Math.min(slack(S,c,s),Math.abs(p)*6/S.k);if(p&&far>1)for(const t of[.35,.7,1]){const q=[s+(e?far*t:-far*t),p*(1-smooth(t))];e?o.push(q):o.unshift(q)}}return o}
+function sway(S,c,s){                                                    // the lines move over between stations, the stations stay where they are
+  let o=c.r.length>1||!c.stops.length?rest(S,c,s):0;
+  for(const a of c.beside){const key=a[0]===c.id?a:a[3];let l=S.B.get(key);if(!l)S.B.set(key,l=aside(S,c,a));if(s<=l[0][0]||s>=l[l.length-1][0])continue;let j=1;while(l[j][0]<s)j++;o+=lerp(l[j-1][1],l[j][1],(s-l[j-1][0])/(l[j][0]-l[j-1][0]||1))}return o}
+function joint(S,c,e,i){                                                 // line i at one end of its bundle: how far to the side it is there (without what sway() adds), that point, and how long it takes to get back in place
+  const key=c.id*128+e*64+i;let v=S.J.get(key);if(v)return v;const nd=e?c.j1:c.j0,me=nd.ends.find(q=>q.c===c&&q.e===e),own=S.off[c.id][i];let t=-away(me)*own,to=null,far=0,limb=null;   // t: to the right, going towards the node. to: the bundle end and line it goes over into, if there is just one
+  if(nd.stem){const{stem,limbs}=nd,p=parting(S,nd),way=focus?nd.name:nd.like;
+    if(me===stem){const l=limbs.filter(q=>q.c.r.some((_,m)=>way.get(q.c.id*128+q.e*64+m)===i));if(l.length===1)to=[l[0],l[0].c.r.findIndex((_,m)=>way.get(l[0].c.id*128+l[0].e*64+m)===i)];const g=bend(S,stem,l.length===1?l[0]:null),z=t+p.over;v=[z*g[0],z*g[1]]}
+    else{const j=way.get(key),a=joint(S,stem.c,stem.e,j);t=away(stem)*S.off[stem.c.id][j]-p.over;limb=p.limb.get(me);far=limb.far;v=[a.x,a.y];if(a.to&&a.to[0]===me)to=[stem,j]}}
+  else{const l=nd.ends.filter(q=>q!==me).map(q=>[q,twin(c,e,i,q.c,q.e)]).filter(q=>q[1]>=0);if(l.length){for(const[q,m]of l)t+=away(q)*S.off[q.c.id][m];t/=l.length+1;far=Math.min(S.D/S.k,c.len*.48)}const g=bend(S,me,l.length===1?l[0][0]:null),z=t+yields(S,me);v=[z*g[0],z*g[1]];if(l.length===1&&twin(l[0][0].c,l[0][0].e,l[0][1],c,e)===i)to=l[0]}
+  S.J.set(key,v={o:-away(me)*t,x:v[0],y:v[1],far,limb,me,to});return v}
+function left(S,j,s){                                                    // how much of that is left s metres on: 1 to 0
+  s=Math.max(0,s);if(s>=j.far)return 0;const q=j.limb;if(!q)return(1-s/j.far)**2;
+  let w=1-smooth(s/q.turn);for(const[n,[g]]of j.me.gaps.entries()){const a=Math.min(s/10,g.length-1),b=Math.floor(a);w=Math.max(w,1-smooth(lerp(g[b],g[Math.min(b+1,g.length-1)],a-b)/q.need[n]/2))}   // side by side until the tracks are clear of each other
+  return q.end?w*(1-smooth((s-j.far+q.end)/q.end)):w}
+function lateral(S,c,i,s){                                               // how far line i is to the side of its track, in pixels, s metres along
+  const own=S.off[c.id][i],a=joint(S,c,0,i),b=joint(S,c,1,i),u=s<a.far?left(S,a,s):0,v=c.len-s<b.far?left(S,b,c.len-s):0,free=(c.len-a.far-b.far)*S.k;
+  return own+((a.o-own)*u+(b.o-own)*v)/Math.max(1,u+v)+sway(S,c,s)+(!c.stops.length&&a.far&&b.far&&free<90&&u+v<1?(a.o+b.o-2*own)/2*(1-u-v)*(1-smooth(free/90)):0)}   // on a short link between two splits a line heads straight for the next one
+function shift(S,c,i,s,nx,ny){if(s<.01||c.len-s<.01){const j=joint(S,c,s<.01?0:1,i);return[j.x,j.y]}const o=lateral(S,c,i,s);return[nx*o,ny*o]}
+function flank(S,c,s){                                                   // the two edges of a whole bundle there, in pixels from its track
+  let F=S.F.get(c.id);if(!F)S.F.set(c.id,F=[0,1].map(e=>c.r.length>1||!c.stops.length||c.beside.length?1e9:Math.max(...c.r.map((_,i)=>joint(S,c,e,i).far))));
+  if(s>F[0]&&c.len-s>F[1]){const h=S.tot[c.id]/2;return[-h,h]}
+  let a=1e9,b=-1e9;for(let i=0;i<c.r.length;i++){const o=lateral(S,c,i,s),w=S.cell[c.id][i]/2;a=Math.min(a,o-w);b=Math.max(b,o+w)}return[a,b]}
+function points(S,c,i,ox,oy){                                            // one line of a bundle, ready to draw
+  const l=c.lod[S.L],k=S.k,a=joint(S,c,0,i),b=joint(S,c,1,i),cut=[],o=[],n=j=>clamp(Math.round(j.far*k/8),S.z<1.7?2:4,40);
+  if(a.far)for(let u=1,m=n(a);u<=m;u++)cut.push(a.far*u/m);if(b.far)for(let m=n(b),u=m;u>0;u--)cut.push(c.len-b.far*u/m);for(const q of c.beside){sway(S,c,c.len/2);for(const[t,p]of S.B.get(q[0]===c.id?q:q[3]))if(p&&t>0&&t<c.len)cut.push(t)}if(a.far+b.far>c.len||c.beside.length)cut.sort((p,q)=>p-q);
+  const add=(x,y,j,w,end)=>{for(let m=o.length;m;m=o.length){const u=x-o[m-2],v=y-o[m-1];if(Math.hypot(u,v)>1+3*Math.abs(w)||u*l.sy[j]-v*l.sx[j]>.4&&(m<4||u*(o[m-2]-o[m-4])+v*(o[m-1]-o[m-3])>0))break;if(m>2)o.length-=2;else if(end)break;else return}o.push(x,y)};   // on the inside of a tight bend points would run backwards, so those are left out
+  let m=0;for(let j=0;j<l.n;j++){const s=l.s[j];
+    while(m<cut.length&&cut[m]<s){const q=cut[m++];if(!j||(q-l.s[j-1])*k<3||(s-q)*k<3)continue;const f=(q-l.s[j-1])/(s-l.s[j-1]),v=lateral(S,c,i,q);add(lerp(l.x[j-1],l.x[j],f)*k+ox+v*l.sx[j-1],lerp(l.y[j-1],l.y[j],f)*k+oy+v*l.sy[j-1],j-1,v)}
+    const v=shift(S,c,i,s,l.nx[j],l.ny[j]),x=l.x[j]*k+ox+v[0],y=l.y[j]*k+oy+v[1];if(j)add(x,y,j-1,Math.hypot(...v),j===l.n-1);else o.push(x,y)}
+  for(const[e,q]of[[0,a.to],[1,b.to]]){                                    // where it turns sharply into the next bundle, stop at that bundle's line instead of shooting past it and coming back
+    if(!q||o.length<6)continue;const h=q[0].c.lod[S.L],g=q[0].e?h.n-2:0,w=away(q[0]),z=o.length-2,p=e?z:0,step=e?-2:2,x=o[p],y=o[p+1],side=i=>w*(h.sy[g]*(o[i+1]-y)+h.sx[g]*(o[i]-x));let i=p+step;while(i+step>=0&&i+step<=z&&Math.hypot(o[i]-x,o[i+1]-y)<24)i+=step;
+    const far=side(i);if(Math.abs(far)>2)for(let i=p+step;o.length>4&&side(i)*Math.sign(far)<-.3;i=e?o.length-4:2)o.splice(i,2)}
+  if(!cut.length)return o;const X=[],Y=[];for(let j=0;j<o.length;j+=2){X.push(o[j]);Y.push(o[j+1])}return thin(X,Y,.05+.04*S.cell[c.id][i]).flatMap(j=>[X[j],Y[j]])}   // drop the points that make no visible difference, so corners get room to be round
+function trace(S,c,i){                                                   // the same with its length and its corners, worked out once per picture
+  const key=c.id*64+i;let v=S.T.get(key);if(v)return v;const a=points(S,c,i,0,0),n=a.length/2,at=[0],turn=[];for(let i=1;i<n;i++)at.push(at[i-1]+Math.hypot(a[2*i]-a[2*i-2],a[2*i+1]-a[2*i-1]));
+  for(let i=1;i<n-1;i++){const ux=a[2*i]-a[2*i-2],uy=a[2*i+1]-a[2*i-1],vx=a[2*i+2]-a[2*i],vy=a[2*i+3]-a[2*i+1];if(Math.abs(ux*vy-uy*vx)>.1*(at[i]-at[i-1])*(at[i+1]-at[i])||ux*vx+uy*vy<0)turn.push(i)}
+  S.T.set(key,v={a,n,at,turn,len:at[n-1]});return v}
+function curve(p,S,c,i,ox,oy){                                           // draw it with round corners, also where it goes over into the next bundle: each of the two draws half of that corner
+  const t=trace(S,c,i),{a,n,at,turn,len}=t;if(n<2)return;
+  const on=(t,s)=>{let j=1;while(j<t.n-1&&t.at[j]<s)j++;const f=(s-t.at[j-1])/(t.at[j]-t.at[j-1]||1);return[lerp(t.a[2*j-2],t.a[2*j],f)+ox,lerp(t.a[2*j-1],t.a[2*j+1],f)+oy]},free=(t,e)=>t.turn.length?e?t.len-t.at[t.turn[t.turn.length-1]]:t.at[t.turn[0]]:t.len;
+  const over=e=>{const to=joint(S,c,e,i).to;if(!to)return;const o=trace(S,to[0].c,to[1]),f=to[0].e,r=Math.min(16,free(t,e)/2,free(o,f)/2);if(r<1)return;
+    const x=a[e?2*n-2:0]+ox,y=a[e?2*n-1:1]+oy,u=on(t,e?len-r:r),v=on(o,f?o.len-r:r),ux=x-u[0],uy=y-u[1],vx=v[0]-x,vy=v[1]-y;if(ux*vx+uy*vy>0&&Math.abs(ux*vy-uy*vx)<.1*r*r)return;return{r,u,m:[(u[0]+x)/2,(u[1]+y)/2],x:(u[0]+2*x+v[0])/4,y:(u[1]+2*y+v[1])/4}};
+  const A=over(0),B=over(1);let j=1;if(A){p.moveTo(A.x,A.y);p.quadraticCurveTo(...A.m,...A.u);while(j<n-1&&at[j]<=A.r)j++}else p.moveTo(a[0]+ox,a[1]+oy);
+  turn.forEach((q,z)=>{const b=turn[z-1],d=turn[z+1],r=Math.min(16,b===undefined?at[q]*(A?.5:.9):(at[q]-at[b])/2,d===undefined?(len-at[q])*(B?.5:.9):(at[d]-at[q])/2);if(r<.05)return;   // points that hardly bend don't keep a corner from being rounded
+    for(;at[j]<at[q]-r;j++)p.lineTo(a[2*j]+ox,a[2*j+1]+oy);p.lineTo(...on(t,at[q]-r));p.quadraticCurveTo(a[2*q]+ox,a[2*q+1]+oy,...on(t,at[q]+r));while(j<n-1&&at[j]<=at[q]+r)j++});
+  for(;j<n-1&&at[j]<len-(B?B.r:0);j++)p.lineTo(a[2*j]+ox,a[2*j+1]+oy);if(B){p.lineTo(...B.u);p.quadraticCurveTo(...B.m,B.x,B.y)}else p.lineTo(a[2*n-2]+ox,a[2*n-1]+oy)}
 function spot(S,m,ox,oy){                                                // the two ends of a station marker across the lines that stop there
   const c=m.c,l=c.lod[0],v=m.v,x=c.x[v]*S.k+ox,y=c.y[v]*S.k+oy,o=S.off[c.id];let lo=m.at[0],hi=lo;
   for(const i of m.at){if(o[i]<o[lo])lo=i;if(o[i]>o[hi])hi=i}
-  const a=shift(S,c,lo,c.s[v],l.nx[v],l.ny[v]),b=lo===hi?a:shift(S,c,hi,c.s[v],l.nx[v],l.ny[v]);
+  const a=shift(S,c,lo,c.s[v],l.nx[v],l.ny[v]),b=lo===hi?a:shift(S,c,hi,c.s[v],l.nx[v],l.ny[v]),L=Math.hypot(b[0]-a[0],b[1]-a[1]);
+  if(L>.01&&hi-lo<o.length-1){                                           // a line runs past: pull the round ends in so they don't spill over it
+    const w=S.cell[c.id],f=Math.min(.5,Math.max(0,S.cap-(w[lo]+w[hi])/4)/L),dx=(b[0]-a[0])*f,dy=(b[1]-a[1])*f;a[0]+=dx;a[1]+=dy;b[0]-=dx;b[1]-=dy}
   return[x+a[0],y+a[1],x+b[0],y+b[1]]}
-const dotSize=z=>z<1?1.42+z*.58:z<3?lerp(2,3.5,(z-1)/2):lerp(3.5,5,clamp((z-3)/2));
+const dotSize=z=>z<1?1.42+z*.58:z<3?lerp(2,3.5,(z-1)/2):lerp(3.5,5,clamp((z-3)/2)),rim=z=>z<1.3?lerp(.7,1,clamp((z+.4)/1.7)):lerp(1,1.6,clamp((z-1.3)/2.5));   // a marker's radius, and its black edge
 
 /* ---------- names: every station up close, fewer as you zoom out. Placed once per zoom step so they hold still while you move ---------- */
 const FONT='"Helvetica Neue",Helvetica,Arial,sans-serif',mc=document.createElement('canvas').getContext('2d'),wide=new Map();
@@ -358,7 +429,7 @@ function layout(N,step,fr){
   // where the lines run, as a grid that can tell at once how much of a box lies on lines
   const cell=z<1?2:z<2.6?3:z<3.4?5:z<4.2?8:13*2**Math.max(0,z-4.5),x0=(BOX[0]-6500)*k,y0=(BOX[1]-2500)*k,gw=Math.ceil((BOX[2]-BOX[0]+13000)*k/cell)+2,gh=Math.ceil((BOX[3]-BOX[1]+5000)*k/cell)+2;
   if(SAT.length<gw*gh)SAT=new Int32Array(gw*gh);else SAT.fill(0,0,gw*gh);
-  for(const c of N.C){if(fr&&!c.r.includes(fr))continue;const l=c.lod[S.L],h=S.tot[c.id]/2;for(let j=0;j<l.n-1;j++){const ax=l.x[j]*k,ay=l.y[j]*k,bx=l.x[j+1]*k,by=l.y[j+1]*k,n=Math.max(1,Math.ceil(Math.hypot(bx-ax,by-ay)/(cell*.7)));for(let a=0;a<=n;a++){const x=lerp(ax,bx,a/n),y=lerp(ay,by,a/n);for(let o=-h;;o+=cell*.8){if(o>h)o=h;const i=Math.floor((x+l.sx[j]*o-x0)/cell),q=Math.floor((y+l.sy[j]*o-y0)/cell);if(i>0&&q>0&&i<gw&&q<gh)SAT[q*gw+i]=1;if(o>=h)break}}}}
+  for(const c of N.C){if(fr&&!c.r.includes(fr))continue;const l=c.lod[S.L];for(let j=0;j<l.n-1;j++){const ax=l.x[j]*k,ay=l.y[j]*k,bx=l.x[j+1]*k,by=l.y[j+1]*k,n=Math.max(1,Math.ceil(Math.hypot(bx-ax,by-ay)/(cell*.7)));for(let a=0;a<=n;a++){const x=lerp(ax,bx,a/n),y=lerp(ay,by,a/n),[g,h]=flank(S,c,lerp(l.s[j],l.s[j+1],a/n));for(let o=g;;o+=cell*.8){if(o>h)o=h;const i=Math.floor((x+l.sx[j]*o-x0)/cell),q=Math.floor((y+l.sy[j]*o-y0)/cell);if(i>0&&q>0&&i<gw&&q<gh)SAT[q*gw+i]=1;if(!(o<h))break}}}}
   for(let j=1;j<gh;j++){let run=0;for(let i=1,n=j*gw+1;i<gw;i++,n++){run+=SAT[n];SAT[n]=run+SAT[n-gw]}}
   const wall=edge?[BOX[0]*k-EDGE.l+3,BOX[1]*k-EDGE.t+3,BOX[2]*k+EDGE.r-3,BOX[3]*k+EDGE.b-5]:[-1e9,-1e9,1e9,1e9];   // zoomed right out, names have to end where the screen does
   const over=(x,y,w,h)=>{if(x<wall[0]||x+w>wall[2]||y<wall[1]||y+h>wall[3])return 1;const a=Math.floor((x-x0)/cell)-1,b=Math.floor((x+w-x0)/cell),c=Math.floor((y-y0)/cell)-1,d=Math.floor((y+h-y0)/cell);return a<0||c<0||b>=gw||d>=gh?1:(SAT[d*gw+b]-SAT[c*gw+b]-SAT[d*gw+a]+SAT[c*gw+a])/((b-a)*(d-c))};
@@ -369,6 +440,7 @@ function layout(N,step,fr){
   const hits=(x,y,w,h,g,max=9)=>{const o=[];for(let j=Math.floor((y-1)/HB),J=Math.floor((y+h+1)/HB);j<=J;j++)for(let i=Math.floor((x-g)/HB),I=Math.floor((x+w+g)/HB);i<=I;i++)for(const b of taken.get(j*4096+i)||NONE)if(b.x<x+w+g&&b.x+b.w>x-g&&b.y<y+h&&b.y+b.h>y&&!o.includes(b)){o.push(b);if(o.length>=max)return o}return o};
   // stops, looked up by neighbourhood and measured exactly
   const r=dotSize(z),dot=r+Math.min(1.5,1+z*.4),pos=N.marks.map(m=>spot(S,m,0,0)),HC=24,mid=new Map(),box=m=>{const p=pos[m.i];return[m.i,Math.min(p[0],p[2]),Math.max(p[0],p[2]),Math.min(p[1],p[3]),Math.max(p[1],p[3])]};
+  const berth=m=>{const s=box(m),c=m.c,l=c.lod[0],v=m.v,x=c.x[v]*k,y=c.y[v]*k,[a,b]=flank(S,c,c.s[v]),u=l.nx[v],w=l.ny[v];return[Math.min(s[1]-r,x+u*a,x+u*b),Math.max(s[2]+r,x+u*a,x+u*b),Math.min(s[3]-r,y+w*a,y+w*b),Math.max(s[4]+r,y+w*a,y+w*b)]};   // a marker together with the lines that run past it: names start beside those
   for(const m of N.marks){if(!on(m))continue;const s=box(m);for(let j=Math.floor(s[3]/HC);j<=Math.floor(s[4]/HC);j++)for(let i=Math.floor(s[1]/HC);i<=Math.floor(s[2]/HC);i++){const c=j*4096+i;if(mid.has(c))mid.get(c).push(s);else mid.set(c,[s])}}
   const gap=(x,y,w,h,s)=>Math.hypot(Math.max(x-s[2],0,s[1]-x-w),Math.max(y-s[4],0,s[3]-y-h));
   const crowd=(x,y,w,h,mine,far)=>{let near=0;const R=Math.max(dot,Math.min(26,far));for(let j=Math.floor((y-R)/HC),J=Math.floor((y+h+R)/HC);j<=J;j++)for(let i=Math.floor((x-R)/HC),I=Math.floor((x+w+R)/HC);i<=I;i++)for(const s of mid.get(j*4096+i)||NONE){const e=gap(x,y,w,h,s);if(e<dot)return 2;if(e<far&&!mine.includes(s[0]))near=1}return near};   // 2: on top of a stop, 1: another stop is as close as its own
@@ -378,7 +450,7 @@ function layout(N,step,fr){
   const meets=c=>{const[u,v]=moves(c);for(const b of hits(c.x-12,c.y-12,c.w+24,c.h+24,0,24)){if(!b.c||b.c===c)continue;const[p,q]=moves(b.c),x=c.x+u-b.x-p,y=c.y+v-b.y-q;if(x<b.w-.3&&x+c.w>.3&&y<b.h-.3&&y+c.h>.3)return true}return false};
   // bullets where lines end: the ones with a clear spot go first, the rest fit in after the names
   const ends=[],late=[],d=z<0?10:z<1?12:z<2.4?15:18,h7=Math.SQRT1_2;
-  const tip=(m,t,most)=>{const c=m.c,s=box(m),px=(s[1]+s[2])/2,py=(s[3]+s[4])/2,l=c.lod[Math.min(2,TOL.length-1)],last=m.v===c.n-1,first=m.v===0;let ux,uy,best=null;
+  const tip=(m,t,most)=>{const c=m.c,s=box(m),px=(s[1]+s[2])/2,py=(s[3]+s[4])/2,l=c.lod[Math.min(3,TOL.length-1)],last=m.v===c.n-1,first=m.v===0;let ux,uy,best=null;
     if((first&&c.j0.ends.length===1)||(last&&c.j1.ends.length===1)){const a=first?0:l.n-1,b=first?1:l.n-2;ux=l.x[a]-l.x[b];uy=l.y[a]-l.y[b]}
     else{const b=c.lod[0],o=m.at.filter((_,q)=>t.includes(m.r[q])).reduce((s,i)=>s+S.off[c.id][i],0)>=0?1:-1;ux=b.nx[m.v]*o;uy=b.ny[m.v]*o}
     const L=Math.hypot(ux,uy)||1,w=t.length*(d+1.5)-1.5;ux/=L;uy/=L;
@@ -393,8 +465,8 @@ function layout(N,step,fr){
   const stay=1.3,spots=(L,[base,mul,b])=>{                                          // places to try at one size, most natural first
     const o=[],[fs,f]=fontOf(L,mul),bl=b?L.r:NONE,g=Math.min(4,1.4+fs*.2),lh=fs*1.1,old=was&&was.get(L.key);if(b>1&&bl.length>4)return o;
     for(const{ls,w:w1}of shape(L)){const nl=ls.length*lh,[w,h]=grown(ls,f,w1*fs,nl,bl,b),wide=ls.length===1?Math.max(0,(b>1?w/fs:w1)-8.5)*.5:.5;
-      for(let n=0;n<L.ms.length&&n<4;n++){const m=L.ms[n];if(!on(m))continue;const s=box(m),xa=s[1]-r,xb=s[2]+r,ya=s[3]-r,yb=s[4]+r,mx=(xa+xb)/2,my=(ya+yb)/2,v=m.c.lod[0],flat=Math.abs(v.ny[m.v])>Math.abs(v.nx[m.v])*1.6,p0=base+wide+(n?.4:0);
-        let set=0;const add=(x,y,al,pen,slot)=>{slot+=m.i*8;o.push({L,m,s,x,y,w,h,bare:w1*fs,nl,al,ls,f,fs,lh,bl,b,slot,set,pen:p0+pen+(old>=0&&old!==slot?stay:0),e:-1})};
+      for(let n=0;n<L.ms.length&&n<4;n++){const m=L.ms[n];if(!on(m))continue;const s=box(m),o4=fr?[s[1]-r,s[2]+r,s[3]-r,s[4]+r]:berth(m),[xa,xb,ya,yb]=o4,mx=(s[1]+s[2])/2,my=(s[3]+s[4])/2,v=m.c.lod[0],flat=Math.abs(v.ny[m.v])>Math.abs(v.nx[m.v])*1.6,p0=base+wide+(n?.4:0);
+        let set=0;const add=(x,y,al,pen,slot)=>{slot+=m.i*8;o.push({L,m,s,o4,x,y,w,h,bare:w1*fs,nl,al,ls,f,fs,lh,bl,b,slot,set,pen:p0+pen+(old>=0&&old!==slot?stay:0),e:-1})};
         for(const[q,far]of[[0,0],[fs*.9,1.3],[fs*2,2.6]]){set=far;
           add(xb+g+q,my-nl/2,'l',far+(flat?1.2:0),0);add(xa-g-q-w,my-nl/2,'r',far+(flat?1.3:.1),1);add(mx-w/2,yb+g*.6+q,'c',far+(flat?.1:1.3),2);add(mx-w/2,ya-g*.6-q-h,'c',far+(flat?0:1.2),3);
           add(xb+g*.7+q,ya-h+fs*.45-q*.6,'l',far+.5,4);add(xb+g*.7+q,yb-fs*.45+q*.6,'l',far+.45,5);add(xa-g*.7-q-w,ya-h+fs*.45-q*.6,'r',far+.6,6);add(xa-g*.7-q-w,yb-fs*.45+q*.6,'r',far+.55,7)}}}
@@ -442,11 +514,11 @@ function layout(N,step,fr){
   if(rows)left=left.filter(L=>{                                            // still stuck: take the logos off the names around it and try again
     for(const m of L.ms){if(!on(m))continue;const s=box(m);for(const c of out.values())if(c.bl.length&&gap(c.x,c.y,c.w,c.h,s)<34)dress(c,0)}
     L.at='';const c=seek(L);if(c)place(c);return!c&&!tether(L)});
-  const all=fr||z>=1.95;left=left.filter(L=>!all&&L.score<HUB||!tether(L,all||z>=1.3?1.6:1.25,17));if(all)for(const far of[2.8,5])left=left.filter(L=>!tether(L,far,60));   // up close every station gets its name, however long the line to it. Further out the small ones wait
+  const all=fr||z>=1.95;left=left.filter(L=>!all&&L.score<HUB&&!(was&&was.has(L.key))||!tether(L,all||z>=1.3?1.6:1.25,17));if(all)for(const far of[2.8,5])left=left.filter(L=>!tether(L,far,60));   // up close every station gets its name, however long the line to it. Further out the small ones wait, unless they were there a moment ago
   for(const c of[...out.values()])if(c.lead&&c.e>5){                              // now that all are down, see whether any of those can come closer
     const mark=log.length;untie(c);lift(c);const n=seek(c.L);if(n&&n.e<c.e+1){place(n);continue}const t=tether(c.L);if(!t||t.e>c.e+.01){if(t)untie(t);back(mark);tie(c)}}
   for(const[m,t]of late)tip(m,t,fr?99:4.4);
-  for(const c of out.values())if(!c.lead){const far=gap(c.x,c.y,c.w,c.nl,c.s)-r;if(far>c.fs*.8&&far>4.5){const[x,y,free]=way(c);if(free)c.lead=[x,y]}}
+  for(const c of out.values())if(!c.lead){const far=gap(c.x,c.y,c.w,c.nl,[0,...c.o4]);if(far>c.fs*.8&&far>4.5){const[x,y,free]=way(c);if(free)c.lead=[x,y]}}
   if(rows)for(const c of out.values())if(!c.bl.length)for(const b of c.L.r.length>4?[1]:[2,1])if(dress(c,b))break;   // names that came down without logos get them if there is room after all
   const names=[...out.values()].map(c=>({key:c.L.key,k0:c.slot<0?k:0,m:c.m,ls:c.ls,f:c.f,fs:c.fs,lh:c.lh,bl:c.bl,b:c.b,bd,w:c.w,h:c.h,al:c.al,q:c.q,lead:c.lead,dx:c.x-(c.s[1]+c.s[2])/2,dy:c.y-(c.s[3]+c.s[4])/2,g:c.L.g}));
   for(const L of todo){L.at='';L.try=null}
@@ -479,8 +551,8 @@ function draw(now){
   const vis=N.C.filter(c=>c.bb[2]*k+ox>-50&&c.bb[0]*k+ox<W+50&&c.bb[3]*k+oy>-50&&c.bb[1]*k+oy<H+50),cas=lerp(.7,1.5,clamp(z/3));
   const pass=(want,alpha,extra=0)=>{
     for(const g of ORDER){const by=new Map();
-      for(const c of vis)for(let i=0;i<c.r.length;i++){const r=c.r[i];if(R[r][1]!==g||!want(r))continue;const w=Math.round((S.wid[c.id][i]+extra)*4)/4,a=points(S,c,i,ox,oy),key=w;
-        if(!by.has(key))by.set(key,new Path2D());curve(by.get(key),a);
+      for(const c of vis)for(let i=0;i<c.r.length;i++){const r=c.r[i];if(R[r][1]!==g||!want(r))continue;const w=Math.round((S.wid[c.id][i]+extra)*4)/4,key=w;
+        if(!by.has(key))by.set(key,new Path2D());curve(by.get(key),S,c,i,ox,oy);
         }
       if(!by.size)continue;cx.globalAlpha=1;cx.strokeStyle=C_.land;if(alpha===1)for(const[w,p]of by){cx.lineWidth=w+2*cas;cx.stroke(p)}
       cx.globalAlpha=alpha;const any=RID.find(r=>R[r][1]===g);cx.strokeStyle=colour(any);for(const[w,p]of by){cx.lineWidth=w;cx.stroke(p)}}
@@ -503,7 +575,7 @@ function draw(now){
   const caps=new Path2D(),links=new Path2D();
   for(const[a,b]of bones){links.moveTo(a[0],a[1]);links.lineTo(b[0],b[1])}
   for(const[m,s]of spots){caps.moveTo(s[0],s[1]);caps.lineTo(s[2]+.01,s[3])}
-  const line=z<1.3?lerp(.7,1,clamp((z+.4)/1.7)):lerp(1,1.6,clamp((z-1.3)/2.5));
+  const line=rim(z);
   cx.strokeStyle='#141414';cx.lineWidth=r*1.1+2*line;cx.stroke(links);cx.lineWidth=2*r+2*line;cx.stroke(caps);
   cx.strokeStyle='#fff';cx.lineWidth=r*1.1;cx.stroke(links);cx.lineWidth=2*r;cx.stroke(caps);
   // line ends
@@ -688,7 +760,7 @@ function openSettings(what){
     `<div role="radiogroup" aria-label="Which map">${o('per','auto',`Automatic (now ${PER[autoPeriod()].toLowerCase()})`,opt.per==='auto')}${o('per','day','Weekday, 6 AM to 11 PM',opt.per==='day')}${o('per','wknd','Weekend, 6 AM to 11 PM',opt.per==='wknd')}${o('per','night','Late night, 11 PM to 6 AM',opt.per==='night')}</div>`+
     (what==='per'?'':`<h3>On the map</h3><div class="key2"><svg width="56" height="16" aria-hidden="true"><path d="M8 8h40" stroke="#141414" stroke-width="13" stroke-linecap="round"/><path d="M8 8h40" stroke="#fff" stroke-width="9" stroke-linecap="round"/></svg>Joined stations: free transfer</div>${offlineCopy?`<h3>Offline use</h3><p class="mute">${offlineCopy==='saved'?'The map is saved on this phone and opens with no connection. Alerts are hidden until you are back online.':'The map is not saved yet. Open the app again while you have a connection.'}</p>`:''}<p class="mute">Lines and stops from the ${esc(M.feed)}. Alerts from the MTA. Streets from NYC Open Data. This is not an MTA app.</p>`),again);
   render();view=()=>render(true);dirty=true}
-$('#x').onclick=closeSheet;$('#bar').onclick=openBoard;$('#fold').onclick=()=>fold(true);$('#flag').onclick=()=>{if(document.body.classList.contains('sheeted')){closeSheet();fold(false)}else fold(!opt.fold)};$('#streets').onclick=()=>showStreets(!opt.streets);$('#gear').onclick=()=>openSettings();$('#per').onclick=()=>openSettings('per');
+$('#x').onclick=closeSheet;$('#msg').onclick=()=>$('#msg').hidden=true;$('#bar').onclick=openBoard;$('#fold').onclick=()=>fold(true);$('#flag').onclick=()=>{if(document.body.classList.contains('sheeted')){closeSheet();fold(false)}else fold(!opt.fold)};$('#streets').onclick=()=>showStreets(!opt.streets);$('#gear').onclick=()=>openSettings();$('#per').onclick=()=>openSettings('per');
 $('#in').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
   if(d.line)openLine(d.line);else if(d.fit)fit(d.fit);
   else if(d.mine){opt.mine=opt.mine.includes(d.mine)?opt.mine.filter(r=>r!==d.mine):[...opt.mine,d.mine];save();drawBar();view&&view()}
@@ -720,7 +792,7 @@ theme();new ResizeObserver(()=>{const w=W,h=H;resize();if(w!==W||h!==H){drawBar(
 shownPer=period();$('#per').textContent=PER[shownPer];drawBar();
 {const v=saved.at,ok=v&&isFinite(v.x)&&isFinite(v.y)&&isFinite(v.k);if(ok)Object.assign(cam,{x:v.x,y:v.y,k:v.k});else{const r=room();cam.k=clamp(W/6000,.058,.11);cam.x=-500+(r.r-r.l)/2/cam.k;cam.y=700+(r.b-r.t)/2/cam.k}if(W){reach();keepIn()}}   // first open: Manhattan and downtown Brooklyn
 showStreets(opt.streets);requestAnimationFrame(frame);poll();warm();
-window.subway={cam,status,readFeed,apply,opt,net,layout,stepOf,spread,spot,roads};               // handy in the browser console
+window.subway={points,lateral,shift,cam,status,readFeed,apply,opt,net,layout,stepOf,spread,spot,roads};               // handy in the browser console
 }
 </script>
 </body>
