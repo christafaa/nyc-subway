@@ -4,7 +4,7 @@ const NAME = 'subway-map-1';
 const FILES = ['./', 'index.html', 'map-data.js', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(NAME).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(NAME).then(c => c.addAll(FILES.map(f => new Request(f, {cache: 'reload'})))).then(() => self.skipWaiting()));
 });
 // Clear out older copies of this app only: other apps can share the same web address.
 self.addEventListener('activate', e => {
@@ -13,10 +13,10 @@ self.addEventListener('activate', e => {
 self.addEventListener('fetch', e => {
   const u = new URL(e.request.url);
   if (e.request.method !== 'GET' || u.origin !== location.origin) return;
-  // Show the saved copy at once, and fetch a newer one for next time.
+  // Show the saved copy at once, and ask the server for a newer one for next time.
   e.respondWith(caches.open(NAME).then(async c => {
     const hit = await c.match(e.request, {ignoreSearch: true});
-    const fresh = fetch(e.request).then(r => { if (r.ok) c.put(e.request, r.clone()); return r; });
+    const fresh = fetch(e.request.url, {cache: 'no-cache'}).then(r => { if (r.ok) c.put(e.request, r.clone()); return r; });
     if (hit) { e.waitUntil(fresh.catch(() => {})); return hit; }
     return fresh;
   }));
