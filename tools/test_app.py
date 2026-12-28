@@ -1,7 +1,7 @@
 """Open the app on a phone-size screen and try the things that must not break:
-every zoom gesture, alerts arriving, and opening with no connection.
+every zoom gesture, streets, alerts arriving, opening with no connection, and updates reaching the phone.
 Needs: pip install playwright, and Google Chrome. Run: python3 tools/test_app.py"""
-import functools, http.server, json, subprocess, sys, threading, time
+import functools, http.server, json, re, shutil, subprocess, sys, tempfile, threading, time
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 
@@ -13,9 +13,12 @@ def check(name, passed, detail=''):
     print(('pass  ' if passed else 'FAIL  ') + name, detail)
     if not passed: failed.append(name)
 
-def serve(folder, port):
+def serve(folder, port, asked=None):
     class Quiet(http.server.SimpleHTTPRequestHandler):
         def log_message(self, *a): pass
+        def do_GET(self):
+            if asked is not None: asked.append(self.path.split('?')[0].strip('/'))
+            super().do_GET()
     s = http.server.ThreadingHTTPServer(('127.0.0.1', port), functools.partial(Quiet, directory=str(folder)))
     threading.Thread(target=s.serve_forever, daemon=True).start()
 
@@ -40,6 +43,20 @@ def suspended():
         'informed_entity': [{'agency_id': 'MTASBWY', 'route_id': 'L', 'transit_realtime.mercury_entity_selector': {'sort_order': 'MTASBWY:L:39'}}],
         'header_text': {'translation': [{'text': '[L] service is suspended in both directions.', 'language': 'en'}]},
         'transit_realtime.mercury_alert': {'alert_type': 'Suspended', 'updated_at': now, 'display_before_active': 0}}}
+
+def updates(browser):
+    """Publish a small change to a copy of the app and see it reach a phone that already has the app."""
+    asked = []; site = Path(tempfile.mkdtemp()) / 'app'; shutil.copytree(REPO, site, ignore=shutil.ignore_patterns('.git', 'work', '__pycache__')); serve(site, 8124, asked)
+    ctx = browser.new_context(viewport={'width': 390, 'height': 844}, has_touch=True, is_mobile=True); ctx.route(FEED, lambda r: r.abort())
+    def visit(ms):
+        page = ctx.new_page(); page.goto('http://127.0.0.1:8124/index.html'); page.wait_for_timeout(ms); title = page.title(); page.close(); return title
+    visit(2500); visit(1500); first = sorted(set(asked)); asked.clear()
+    page = site / 'index.html'; page.write_text(re.sub('<title>[^<]*', '<title>A newer map', page.read_text())); subprocess.run([sys.executable, site / 'tools' / 'stamp.py'], check=True, capture_output=True)
+    title = visit(4000); again = sorted({f for f in asked if f != 'sw.js'})
+    check('an update shows up the first time you open the app', title == 'A newer map', title); check('and only the changed page is downloaded', again in (['', 'index.html'], ['index.html']) and 'streets.js' in first, again)
+    page.write_text(page.read_text().replace('A newer map', 'Half arrived'))                                  # the page changed but sw.js still describes the old one
+    sw = site / 'sw.js'; sw.write_text(re.sub("NAME = '[^']*'", "NAME = 'subway-map-broken'", sw.read_text()).replace("'index.html': '", "'index.html': 'x"))
+    check('a half-finished update is not used', visit(4000) == 'A newer map'); ctx.close(); shutil.rmtree(site.parent)
 
 def main():
     serve(REPO, 8123)
@@ -93,18 +110,22 @@ def main():
             const west=(y0,y1)=>pts.filter(p=>p[1]>y0&&p[1]<y1&&p[0]<-1500).sort((p,q)=>p[0]-q[0])[0];
             return[deg(a,b),deg(west(-1500,-500),west(-7000,-6000))]})()""")
         check('avenues run straight up the screen', abs(lean[0]) < 1, round(lean[0], 2)); check("so does Manhattan's west edge", abs(lean[1]) < 5, round(lean[1], 1))
-        # how far out you can go: every stop in view beside the controls, and no further
+        # how far out you can go: every stop, name and logo on screen and clear of the controls, and no further
         def out_far():
-            reset(.001); page.evaluate("document.querySelector('#cv').dispatchEvent(new WheelEvent('wheel',{deltaY:900,clientX:200,clientY:350,bubbles:true,cancelable:true}))"); wait(700)
-            return page.evaluate("""(()=>{const c=subway.cam,box=q=>document.querySelector(q).getBoundingClientRect(),shut=document.querySelector('#card').classList.contains('off'),side=innerWidth>innerHeight;
-                const l=side?box(shut?'#flag':'#card').right:0,r=side?box('#per').left:innerWidth,t=side?0:box(shut?'#top':'#card').bottom;
-                const p=window.MAP.groups.map(g=>[(g[0]-c.x)*c.k+innerWidth/2,(g[1]-c.y)*c.k+innerHeight/2]),xs=p.map(q=>q[0]),ys=p.map(q=>q[1]);
-                return[Math.min(...xs)-l,r-Math.max(...xs),Math.min(...ys)-t,innerHeight-Math.max(...ys),c.k]})()""")
-        for name, size in (('upright', (390, 844)), ('sideways', (844, 390))):
+            reset(.001); page.evaluate("document.querySelector('#cv').dispatchEvent(new WheelEvent('wheel',{deltaY:900,clientX:200,clientY:350,bubbles:true,cancelable:true}))"); wait(900)
+            return page.evaluate("""(()=>{const c=subway.cam,N=subway.net('day'),S=subway.spread(N,c.k),l=subway.layout(N,subway.stepOf(S.z)),ox=innerWidth/2-c.x*c.k,oy=innerHeight/2-c.y*c.k;
+                const seen=q=>{const e=document.querySelector(q),r=e.getBoundingClientRect();return getComputedStyle(e).visibility==='hidden'||!r.width?[]:[[r.left,r.top,r.right,r.bottom]]},shut=['#flag','#per','#streets','#loc','#gear','#card'].flatMap(seen);
+                const at=(m,i,w,h)=>{const s=subway.spot(S,m,ox,oy),x=(s[0]+s[2])/2+i.dx,y=(s[1]+s[3])/2+i.dy;return[x,y,x+w,y+h]};
+                const stops=window.MAP.groups.map(g=>{const x=g[0]*c.k+ox,y=g[1]*c.k+oy;return[x-3,y-3,x+3,y+3]}),all=[...stops,...l.labels.map(n=>at(n.m,n,n.w,n.h)),...l.ends.map(e=>at(e.m,e,e.w,e.d))];
+                const lost=all.filter(b=>b[0]<0||b[1]<0||b[2]>innerWidth||b[3]>innerHeight||shut.some(r=>b[0]<r[2]&&b[2]>r[0]&&b[1]<r[3]&&b[3]>r[1])).length,low=i=>Math.min(...all.map(b=>b[i])),high=i=>Math.max(...all.map(b=>b[i]));
+                return{lost,left:low(0),top:low(1),right:innerWidth-high(2),bottom:innerHeight-high(3)}})()""")
+        for name, size in (('phone', (390, 844)), ('phone held sideways', (844, 390)), ('computer window', (1411, 759))):
             page.set_viewport_size({'width': size[0], 'height': size[1]}); wait(500)
             for state in ('card open', 'card minimized'):
                 if state == 'card minimized': page.click('#fold'); wait(400)
-                m = out_far(); check(f'fully zoomed out, every stop is in view ({name}, {state})', min(m[:4]) >= 10 and (m[0] + m[1] < 90 or m[2] + m[3] < 90), [round(v) for v in m[:4]])
+                m = out_far(); gap = {k: round(v) for k, v in m.items()}
+                check(f'fully zoomed out, all stops, names and logos are on screen ({name}, {state})', m['lost'] == 0, gap)
+                if size[0] == 1411: check('and the map fills the window from top to bottom', m['top'] < 40 and m['bottom'] < 40)
             page.click('#flag'); wait(400)
         page.set_viewport_size({'width': 390, 'height': 844}); wait(500)
         a = page.evaluate('[subway.cam.x,subway.cam.y]'); touch('touchStart', (200, 500))
@@ -112,10 +133,22 @@ def main():
         touch('touchEnd'); wait(900); b = page.evaluate('[subway.cam.x,subway.cam.y,subway.cam.k]')
         check('the map cannot be dragged away', abs(a[0] - b[0]) * b[2] < 40 and abs(a[1] - b[1]) * b[2] < 40)
         # names: all of them from the first view inwards, as many as fit further out, and never on top of each other
-        names = page.evaluate("""()=>{const o={bad:0,min:{}};for(const p of['day','wknd','night']){const N=subway.net(p),all=N.labels.length;for(let s=-6;s<=29;s++){const l=subway.layout(N,s);if(s>=11)o.min[p]=Math.min(o.min[p]??1,l.labels.length/all);if(s===-4)o[p]=l.labels.length;
-            for(const f of[0,.99]){const k=.02*2**((s+f)/6),S=subway.spread(N,k),B=l.labels.map(n=>{const q=subway.spot(S,n.m,0,0),g=n.lead?k/n.k0-1:0,x=(q[0]+q[2])/2+n.dx+(g&&n.lead[0]*g),y=(q[1]+q[3])/2+n.dy+(g&&n.lead[1]*g);return[x,y,x+n.w,y+n.h]});
+        names = page.evaluate("""()=>{const o={bad:0,min:{}};for(const p of['day','wknd','night']){const N=subway.net(p),all=N.labels.length;for(let s=-6;s<=37;s++){const l=subway.layout(N,s);if(s>=11)o.min[p]=Math.min(o.min[p]??1,l.labels.length/all);if(s===-4)o[p]=l.labels.length;
+            for(const f of[0,.99]){const k=.02*2**((s+f)/6),S=subway.spread(N,k),B=l.labels.map(n=>{const q=subway.spot(S,n.m,0,0),g=n.k0?k/n.k0-1:0,x=(q[0]+q[2])/2+n.dx+(g&&n.lead[0]*g),y=(q[1]+q[3])/2+n.dy+(g&&n.lead[1]*g);return[x,y,x+n.w,y+n.h]});
             for(let i=0;i<B.length;i++)for(let j=0;j<i;j++)if(Math.min(B[i][2],B[j][2])-Math.max(B[i][0],B[j][0])>2&&Math.min(B[i][3],B[j][3])-Math.max(B[i][1],B[j][1])>2)o.bad++}}}return o}""")
         check('every station is named from the first view inwards', min(names['min'].values()) == 1, names['min']); check('over 100 names even fully zoomed out', min(names[p] for p in ('day', 'wknd', 'night')) > 100, {p: names[p] for p in ('day', 'wknd', 'night')}); check('names never overlap', names['bad'] == 0, names['bad'])
+        logos = page.evaluate("[.04,.05,.065,.1].map(k=>{const l=subway.layout(subway.net('day'),subway.stepOf(Math.log2(k/.02))).labels;return[k,Math.round(100*l.filter(n=>n.bl.length).length/l.length)]})")
+        check('line logos show well before the first view', logos[0][1] >= 70 and logos[2][1] >= 85 and logos[3][1] >= 92, {k: f'{v}%' for k, v in logos})
+        # streets
+        on = lambda: page.evaluate("[document.querySelector('#streets').getAttribute('aria-pressed')==='true',subway.roads.state]")
+        far_in = lambda: (page.evaluate("Object.assign(subway.cam,{x:-700,y:300,k:9});document.querySelector('#cv').dispatchEvent(new WheelEvent('wheel',{deltaY:-9,clientX:200,clientY:400,bubbles:true,cancelable:true}))"), wait(500), round(zoom(), 2))[2]
+        check('streets start switched off, and are not even fetched', on() == [False, '']); a = far_in()
+        page.click('#streets'); page.wait_for_function("subway.roads.state==='ready'"); check('one tap shows the streets, and lets you zoom in closer', on() == [True, 'ready'] and far_in() > a * 2, [a, far_in()])
+        reset(.3, -700, 300); wait(600); found = page.evaluate("[...new Set([...subway.roads.last.done.values()].flat().map(n=>n[0]))]")
+        check('street names appear', {'W 23 St', 'E 23 St', '5 Av', 'Broadway', 'Park Av S'} <= set(found), f'{len(found)} names')
+        crash = page.evaluate("""()=>{let bad=0;for(const k of[.1,.2,.3,.6]){const N=subway.net('day'),l=subway.layout(N,subway.stepOf(Math.log2(k/.02))),S=subway.spread(N,l.k),B=l.labels.map(n=>{const q=subway.spot(S,n.m,0,0),x=(q[0]+q[2])/2+n.dx,y=(q[1]+q[3])/2+n.dy;return[x,y,x+n.w,y+n.h]});
+            const s=subway.roads.steps.get('day'+l.step);if(s)for(const t of s.done.values())for(const[,x,y,dx,dy]of t){const a=x*l.k+dx,b=y*l.k+dy;if(B.some(r=>a>r[0]&&a<r[2]&&b>r[1]&&b<r[3]))bad++}}return bad}"""); check('they stay off the station names', crash == 0, crash)
+        wait(500); page.reload(); wait(2500); check('the choice is remembered', on() == [True, 'ready'])
         # the delay card folds into the icon and stays that way
         page.click('#fold'); wait(400); hidden = lambda: page.evaluate("getComputedStyle(document.querySelector('#card')).visibility==='hidden'")
         top = page.evaluate("document.querySelector('#flag').getBoundingClientRect().top"); check('the card folds into an icon at the top', hidden() and top < 60 and page.inner_text('#flag').strip() == '6', page.inner_text('#flag').strip())
@@ -136,7 +169,7 @@ def main():
         wait(8500); check('a second failed check hides them', mode() == ['off', 0], bar())
         net['mode'] = 'up'; later(150000); wait(5600); check('they come back by themselves', mode()[0] == 'live')
         net['mode'] = 'down'; ctx.set_offline(True); wait(700); check('losing the connection hides them at once', mode() == ['off', 0])
-        page.reload(); wait(1500); check('opens with no connection', page.title() == 'My subway map' and page.evaluate("subway.net('day').marks.length") > 400)
+        page.reload(); wait(1500); check('opens with no connection', page.title() == 'My subway map' and page.evaluate("subway.net('day').marks.length") > 400); wait(1500); check('streets work offline', on() == [True, 'ready'])
         reset(.15, x, y); touch('touchStart', (195, 422)); wait(50); touch('touchEnd'); wait(650); check('station details work offline', opened() and 'Trains' in page.inner_text('#in')); page.click('#x'); wait(400)
         net['mode'] = 'up'; ctx.set_offline(False)
         # The phone does not always announce that it is back online, so allow for the app's own retry.
@@ -145,7 +178,8 @@ def main():
             if mode()[0] == 'live': break
         check('alerts return with the connection', mode()[0] == 'live')
         check('no dashed lines', page.evaluate('window.dashes') == 0)
-        check('no script errors', not errors, errors or ''); browser.close()
+        page.click('#streets'); wait(500); check('one more tap puts the streets away', not on()[0] and zoom() <= .62)
+        check('no script errors', not errors, errors or ''); ctx.close(); updates(browser); browser.close()
     print('\n' + (f'{len(failed)} failed' if failed else 'All passed')); sys.exit(bool(failed))
 
 if __name__ == '__main__': main()

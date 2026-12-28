@@ -18,6 +18,9 @@ curl -fsSL "$N/boroughs.geojson" -o boroughs.geojson
 curl -fsSL "$N/community_districts.geojson" -o districts.geojson
 curl -fsSL https://raw.githubusercontent.com/nychealth/coronavirus-data/master/Geography-resources/MODZCTA_2010_WGS1984.topo.json -o unpopulated.topo.json
 
+# Streets (NYC Street Centerline from NYC Open Data, exported in November 2025)
+curl -fsSL https://raw.githubusercontent.com/kjhealy/nycstreets/009cfddadbccce11827185e1b7fa8f37f160ada8/data/nyc_streets_sf.rda -o nyc_streets_sf.rda; rm -f streets.pkl
+
 # Shoreline outside the city (GSHHG)
 pip download basemap-data-hires==2.0.0 --no-deps -d tmp -q
 unzip -o -q -j tmp/basemap_data_hires-*.whl '*/gshhs_f.dat' '*/gshhsmeta_f.dat' -d .

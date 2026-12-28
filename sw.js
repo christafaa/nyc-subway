@@ -1,16 +1,27 @@
 // Keeps a copy of the app on the phone so the map opens underground with no signal.
 // Alerts are never served from here: they always come fresh from the MTA.
 //
-// tools/stamp.py changes NAME whenever the app changes. The phone then downloads the whole new
-// version in the background, all files together, and index.html switches to it when it is ready.
-const NAME = 'subway-map-662259bcdb';
-const FILES = ['./', 'index.html', 'map-data.js', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
+// tools/stamp.py fills in NAME and the code after each file name, a fingerprint of what is in it.
+// When the app changes, the phone fetches the new version in the background, only the files that
+// changed, and index.html switches to it when all of them are here.
+const NAME = 'subway-map-94f9bc1205';
+const FILES = {
+  './': 'afdd888ca1',
+  'index.html': 'afdd888ca1',
+  'map-data.js': '4ca8281415',
+  'streets.js': '3901393186',
+  'manifest.webmanifest': 'ed98528f45',
+  'icon-180.png': '1182b0b2df',
+  'icon-192.png': '8da23284b7',
+  'icon-512.png': '5ab765d693',
+};
+const fingerprint = async r => [...new Uint8Array(await crypto.subtle.digest('SHA-256', await r.clone().arrayBuffer()))].map(b => b.toString(16).padStart(2, '0')).join('').slice(0, 10);
 
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(NAME).then(c => Promise.all(FILES.map(async f => {
-    const r = await fetch(f + '?v=' + NAME, {cache: 'reload'});   // the ending makes sure no server in between hands out an old copy
-    if (!r.ok) throw Error(f + ' ' + r.status);
-    await c.put(f, r);
+  e.waitUntil(caches.open(NAME).then(c => Promise.all(Object.entries(FILES).map(async ([f, code]) => {
+    const key = f + '?v=' + code, r = await caches.match(key) || await fetch(key, {cache: 'reload'});   // already on the phone from the version before?
+    if (!r.ok || await fingerprint(r) !== code) throw Error(f + ' is not the new one yet');              // then this version waits, and the phone tries again next time
+    await c.put(key, r);
   }))).then(() => self.skipWaiting()));
 });
 // Clear out older copies of this app only: other apps can share the same web address.

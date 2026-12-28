@@ -35,12 +35,13 @@ canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;outlin
 <canvas id="cv" tabindex="0" role="application" aria-label="Subway map. Drag to move. Use plus and minus to zoom. The line status button lists every line."></canvas>
 
 <style>
-#top{position:absolute;top:calc(var(--sat) + 10px);left:calc(var(--sal) + 12px);right:calc(var(--sar) + 12px);display:flex;gap:8px;pointer-events:none}
+#top{position:absolute;top:calc(var(--sat) + 10px);left:calc(var(--sal) + 12px);right:calc(var(--sar) + 12px);display:flex;gap:7px;pointer-events:none}
 #top button{pointer-events:auto}
-.key{height:46px;min-width:46px;border:1px solid var(--edge);border-radius:8px;background:var(--panel);display:grid;place-items:center;font-weight:600;font-size:15px}
-#per{padding:0 13px}
+.key{height:46px;min-width:45px;border:1px solid var(--edge);border-radius:8px;background:var(--panel);display:grid;place-items:center;font-weight:600;font-size:15px}
+#per{padding:0 11px}
 #flag{display:flex;align-items:center;justify-content:center;gap:7px;padding:0 10px;margin-right:auto;font-size:18px;font-weight:700}
-#flag[aria-expanded=true]{background:var(--sign);color:#fff}
+@media (max-width:359px){#top{gap:5px}.key{min-width:39px}#per{padding:0 7px;font-size:14px}#flag{padding:0 7px;gap:5px}}
+#flag[aria-expanded=true]{background:var(--sign);color:#fff}#streets[aria-pressed=true]{background:var(--ink);color:var(--panel)}
 #card{position:absolute;top:calc(var(--sat) + 64px);left:calc(var(--sal) + 12px);right:calc(var(--sar) + 12px);max-width:420px;background:var(--sign);color:#fff;border:1px solid var(--edge);border-radius:8px;transform-origin:24px -30px;transition:transform .2s ease-out,opacity .15s ease-out}
 #card.off,.sheeted #card{transform:scale(.2);opacity:0;visibility:hidden;transition:transform .2s ease-in,opacity .2s ease-in,visibility 0s .2s}
 #bar{display:block;width:100%;border-radius:8px;padding:17px 14px 12px;text-align:start}
@@ -51,8 +52,9 @@ canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;outlin
 <header id="top">
   <button class="key" id="flag" type="button" aria-controls="card"></button>
   <button class="key" id="per" type="button" aria-label="Choose weekday, weekend or late night map">Weekday</button>
-  <button class="key" id="loc" type="button" aria-label="Show where I am" hidden><svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" aria-hidden="true"><path d="M19 3 3 9.8l6.7 2.5L12.2 19z"/></svg></button>
-  <button class="key" id="gear" type="button" aria-label="Settings"><svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M3 6h9M17 6h2M3 16h2M10 16h9"/><circle cx="14.5" cy="6" r="2.5"/><circle cx="7.5" cy="16" r="2.5"/></svg></button>
+  <button class="key" id="streets" type="button" aria-pressed="false" aria-label="Streets" title="Streets"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="m12 3.5 9 5-9 5-9-5z"/><path d="m3.6 12.6 8.4 4.7 8.4-4.7M3.6 16.6l8.4 4.7 8.4-4.7"/></svg></button>
+  <button class="key" id="loc" type="button" aria-label="Show where I am" title="Show where I am" hidden><svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" aria-hidden="true"><path d="M19 3 3 9.8l6.7 2.5L12.2 19z"/></svg></button>
+  <button class="key" id="gear" type="button" aria-label="Settings" title="Settings"><svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M3 6h9M17 6h2M3 16h2M10 16h9"/><circle cx="14.5" cy="6" r="2.5"/><circle cx="7.5" cy="16" r="2.5"/></svg></button>
 </header>
 <i id="foot"></i>
 
@@ -97,8 +99,8 @@ canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;outlin
 .key2{display:grid;grid-template-columns:56px minmax(0,1fr);gap:8px 12px;align-items:center;font-size:15px;margin-bottom:8px}
 #toast{position:absolute;left:calc(var(--sal) + 12px);right:calc(var(--sar) + 12px);top:calc(var(--sat) + var(--under,64px));max-width:420px;background:var(--sign);color:#fff;border:1px solid var(--edge);border-radius:8px;padding:12px 14px;text-align:start;line-height:1.4}
 #toast b{display:block;font-size:17px;margin-bottom:2px}
-/* phone held sideways: the card and panels sit beside the map, not over it */
-@media (orientation:landscape) and (max-height:480px){#card{right:auto;width:330px}#sheet{top:0;right:auto;width:calc(var(--sal) + 350px);max-height:none;border-radius:0;padding-left:var(--sal)}#toast{right:auto;width:330px}}
+/* wide windows and phones held sideways: the card and panels sit beside the map, not over it */
+@media (min-width:760px) and (min-aspect-ratio:1/1),(orientation:landscape) and (max-height:480px){#card{right:auto;width:330px}#sheet{top:0;right:auto;width:calc(var(--sal) + 350px);max-height:none;border-radius:0;padding-left:var(--sal)}#toast{right:auto;width:330px}}
 </style>
 <section id="sheet" class="off" role="dialog" aria-labelledby="ti"><header id="hd"><h2 id="ti"></h2><div id="sub"></div><button id="x" type="button" aria-label="Close"><svg width="20" height="20" viewBox="0 0 20 20" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="m4 4 12 12M16 4 4 16"/></svg></button></header><div id="in"></div></section>
 <button id="toast" type="button" hidden></button>
@@ -118,7 +120,7 @@ const still=matchMedia('(prefers-reduced-motion:reduce)');
 const FRAMED=(()=>{try{return window.top!==window}catch{return true}})();
 const KEY='subway.v1';
 let saved={};try{saved=JSON.parse(localStorage.getItem(KEY))||{}}catch{}
-const opt={mine:Array.isArray(saved.mine)?saved.mine.filter(r=>R[r]):[],flip:!!saved.flip,per:['day','wknd','night'].includes(saved.per)?saved.per:'auto',stored:!!saved.stored,fold:!!saved.fold};
+const opt={mine:Array.isArray(saved.mine)?saved.mine.filter(r=>R[r]):[],flip:!!saved.flip,per:['day','wknd','night'].includes(saved.per)?saved.per:'auto',stored:!!saved.stored,fold:!!saved.fold,streets:!!saved.streets};
 try{localStorage.removeItem(KEY+'.alerts')}catch{}
 let saveTimer;const save=()=>{clearTimeout(saveTimer);saveTimer=setTimeout(()=>{try{localStorage.setItem(KEY,JSON.stringify({...opt,at:{x:cam.x,y:cam.y,k:cam.k}}))}catch{}},400)};
 
@@ -171,36 +173,39 @@ function net(p){
   return nets[p]={p,C,marks,byGroup,labels,running,layouts:new Map()}}
 
 /* ---------- camera ---------- */
-const cv=$('#cv'),cx=cv.getContext('2d'),K0=.02,KMAX=.62,zoomOf=k=>Math.log2(k/K0);
+const cv=$('#cv'),cx=cv.getContext('2d'),K0=.02,zoomOf=k=>Math.log2(k/K0);
 let W=0,H=0,DPR=1,dirty=true,anim=null,focus=null,sel=null,me=null,ring=null;
 const cam={x:0,y:0,k:.07};
 const sxy=(x,y)=>[(x-cam.x)*cam.k+W/2,(y-cam.y)*cam.k+H/2];
-const xs=M.groups.map(g=>g[0]),ys=M.groups.map(g=>g[1]),BOX=[Math.min(...xs),Math.min(...ys),Math.max(...xs),Math.max(...ys)],EDGE={l:50,r:20,t:16,b:16};   // every stop is inside BOX, and its name fits in EDGE
-const sideways=matchMedia('(orientation:landscape) and (max-height:480px)');
+const xs=M.groups.map(g=>g[0]),ys=M.groups.map(g=>g[1]),BOX=[Math.min(...xs),Math.min(...ys),Math.max(...xs),Math.max(...ys)],EDGE={l:50,r:20,t:24,b:36};   // every stop is inside BOX, and names and logos fit in EDGE
+const beside=matchMedia('(min-width:760px) and (min-aspect-ratio:1/1),(orientation:landscape) and (max-height:480px)');
 function room(){                                                         // how much of each side of the screen the controls cover
-  const sh=$('#sheet'),top=$('#top'),card=$('#card'),open=!sh.classList.contains('off'),shown=!open&&!opt.fold,foot=$('#foot').offsetHeight;
-  if(sideways.matches)return{l:open?sh.offsetWidth:top.offsetLeft+(shown?card.offsetWidth:$('#flag').offsetWidth),r:W-top.offsetLeft-$('#per').offsetLeft,t:6,b:6+foot};
-  return{l:0,r:0,t:shown?card.offsetTop+card.offsetHeight:top.offsetTop+top.offsetHeight,b:open?sh.offsetHeight:foot}}
-function kMin(){const r=room();return Math.min(KMAX/2,Math.max(90,W-r.l-r.r-EDGE.l-EDGE.r)/(BOX[2]-BOX[0]),Math.max(90,H-r.t-r.b-EDGE.t-EDGE.b)/(BOX[3]-BOX[1]))}   // just far enough out to see every stop
+  const sh=$('#sheet'),top=$('#top'),card=$('#card'),open=!sh.classList.contains('off'),shown=!open&&!opt.fold,b=open&&!beside.matches?sh.offsetHeight:$('#foot').offsetHeight,row=top.offsetTop+top.offsetHeight;
+  if(!beside.matches)return{l:0,r:0,t:shown?card.offsetTop+card.offsetHeight:row,b};
+  const l=open?sh.offsetWidth:top.offsetLeft+(shown?card.offsetWidth:$('#flag').offsetWidth),under={l,r:0,t:row,b},between={l,r:W-top.offsetLeft-$('#per').offsetLeft,t:0,b};
+  return scaleIn(between)>=scaleIn(under)?between:under}                       // whichever leaves the map bigger
+const scaleIn=r=>Math.min(Math.max(90,W-r.l-r.r-EDGE.l-EDGE.r)/(BOX[2]-BOX[0]),Math.max(90,H-r.t-r.b-EDGE.t-EDGE.b)/(BOX[3]-BOX[1])),kMin=()=>Math.min(.3,scaleIn(room()));   // just far enough out to see every stop
+const kMax=()=>opt.streets?1.5:.62;                                      // streets are worth a closer look
 let low=0;function keepIn(c=cam){                                                  // no further out than that, and no drifting off the map
-  const r=room(),lo=low=kMin();c.k=clamp(c.k,lo,KMAX);const loose=.42*clamp(c.k/lo-1);
+  const r=room(),lo=low=kMin();c.k=clamp(c.k,lo,kMax());const loose=.42*clamp(c.k/lo-1);
   const hold=(v,a,b,size,from,to)=>{const give=loose*(to-from),p=a-(from+give-size/2)/c.k,q=b-(to-give-size/2)/c.k;return p>q?(p+q)/2:clamp(v,p,q)};
   c.x=hold(c.x,BOX[0],BOX[2],W,r.l+EDGE.l,W-r.r-EDGE.r);c.y=hold(c.y,BOX[1],BOX[3],H,r.t+EDGE.t,H-r.b-EDGE.b);return c}
-function zoomAt(px,py,k){k=clamp(k,kMin(),KMAX);const wx=(px-W/2)/cam.k+cam.x,wy=(py-H/2)/cam.k+cam.y;cam.k=k;cam.x=wx-(px-W/2)/k;cam.y=wy-(py-H/2)/k;keepIn();dirty=true}
+function zoomAt(px,py,k){k=clamp(k,kMin(),kMax());const wx=(px-W/2)/cam.k+cam.x,wy=(py-H/2)/cam.k+cam.y;cam.k=k;cam.x=wx-(px-W/2)/k;cam.y=wy-(py-H/2)/k;keepIn();dirty=true}
 function animate(ms,step,done){anim={t0:performance.now(),ms:still.matches?1:ms,step,done};dirty=true}
 function fly(x,y,k,ms=520){                                              // x,y end up in the middle of the part of the map you can see
-  const a={...cam},r=room();k=clamp(k,kMin(),KMAX);
+  const a={...cam},r=room();k=clamp(k,kMin(),kMax());
   const tx=x+(r.r-r.l)/2/k,ty=y+(r.b-r.t)/2/k,la=Math.log(a.k),lb=Math.log(k);
   animate(ms,t=>{const e=1-(1-t)**3;cam.k=Math.exp(lerp(la,lb,e));cam.x=lerp(a.x,tx,e);cam.y=lerp(a.y,ty,e)},save)}
 function settle(){                                                       // ease back inside the limits after a panel closes
   const a={...cam},b=keepIn(cam.k<low*1.02?{...cam,k:0}:{...cam});if(Math.abs(b.k/a.k-1)<.004&&Math.hypot(b.x-a.x,b.y-a.y)*b.k<2)return;
   animate(240,t=>{const e=1-(1-t)**3;cam.k=Math.exp(lerp(Math.log(a.k),Math.log(b.k),e));cam.x=lerp(a.x,b.x,e);cam.y=lerp(a.y,b.y,e)},save);anim.free=true}
+function reach(){edgeStep=stepOf(zoomOf(kMin()))+1}                      // names near the edge depend on how far out this screen can go
 function resize(){const b=cv.getBoundingClientRect();if(!b.width||!b.height)return;W=b.width;H=b.height;DPR=Math.min(3,window.devicePixelRatio||1);cv.width=Math.round(W*DPR);cv.height=Math.round(H*DPR);dirty=true}
 
 /* ---------- colours ---------- */
 const PALETTE={
-  light:{water:'#b9dfea',outer:'#e3e4dd',land:'#fbfbf7',park:'#cfe6bf',air:'#e6e6e0',ink:'#141414',halo:'#fbfbf7',hood:'#8a8b82',boro:'#6f7068',wtext:'#4b8296',dot:'#fff'},
-  dark:{water:'#0b2a35',outer:'#1d2021',land:'#282b2c',park:'#25402c',air:'#34383a',ink:'#f4f4f1',halo:'#1d2021',hood:'#8d918f',boro:'#a3a7a5',wtext:'#5f97ab',dot:'#fff'}};
+  light:{water:'#b9dfea',outer:'#e3e4dd',land:'#fbfbf7',park:'#cfe6bf',air:'#e6e6e0',ink:'#141414',halo:'#fbfbf7',hood:'#8a8b82',boro:'#6f7068',wtext:'#4b8296',ground:'#f3f2ec',kerb:'#cbcac0',road:['#ffe2a0','#fff'],thin:['#e3bd72','#c6c5ba','#dad9d0','#dad9d0'],street:'#66655c'},
+  dark:{water:'#0b2a35',outer:'#1d2021',land:'#282b2c',park:'#25402c',air:'#34383a',ink:'#f4f4f1',halo:'#1d2021',hood:'#8d918f',boro:'#a3a7a5',wtext:'#5f97ab',ground:'#25282a',kerb:'#16181a',road:['#6d5c35','#42474a'],thin:['#7d6a3f','#4e5456','#3a3f41','#3a3f41'],street:'#aab0ae'}};
 const LIFT={JZ:1};let C_=PALETTE.light;
 const sysDark=matchMedia('(prefers-color-scheme:dark)');
 function theme(){const t=document.documentElement.dataset.theme,d=t?t==='dark':sysDark.matches;C_=d?PALETTE.dark:PALETTE.light;C_.night=d;dirty=true}
@@ -211,6 +216,76 @@ const colour=r=>C_.night&&NIGHT[R[r][1]]||R[r][0];
 /* ---------- land ---------- */
 function area(l){const p=new Path2D();for(const poly of l)for(const ring of poly){const q=steps(ring);p.moveTo(q.x[0],q.y[0]);for(let i=1;i<q.n;i++)p.lineTo(q.x[i],q.y[i]);p.closePath()}return p}
 const LAND={outer:area(M.land.outer),city:area(M.land.city),parks:area(M.land.parks),air:area(M.land.air)};
+
+/* ---------- streets: a layer to switch on under the subway ---------- */
+const TILE=1500,roads={state:'',tiles:new Map(),lines:[],names:[],steps:new Map()};   // state: '' not asked for, loading, ready
+function loadStreets(){                                                  // only fetched once someone wants it; the phone keeps a copy with the rest of the app
+  if(roads.state)return;roads.state='loading';const s=document.createElement('script');s.src='streets.js';
+  s.onload=()=>{unpack(window.STREETS);delete window.STREETS;roads.state='ready';dirty=true};
+  s.onerror=()=>{s.remove();roads.state='';showStreets(false);tell('The streets have not been saved on this phone yet. Try again when you have a connection.')};document.head.append(s)}
+function unpack({names,lines}){                                          // the reverse of enc() in tools/map/streets.py
+  roads.names=names;
+  lines.forEach((s,c)=>{let i=0,x=0,y=0,name=0;const num=()=>{for(let v=0,b=0;;b+=5){const q=s.charCodeAt(i++);if(q>90)v|=((q===124?92:q)-91)<<b;else{v|=(q-48)<<b;return v&1?-(v+1>>1):v>>1}}};
+    while(i<s.length){name+=num();for(let n=num();n>0;n--){const m=num(),X=new Float64Array(m),Y=new Float64Array(m);let was;for(let j=0;j<m;j++){X[j]=x+=num();Y[j]=y+=num()}
+      if(name)roads.lines.push({c,name,x:X,y:Y,id:roads.lines.length});
+      for(let j=0;j<m-1;j++)for(let a=0,n=Math.ceil(Math.hypot(X[j+1]-X[j],Y[j+1]-Y[j])/500);a<n;a++){   // cut into tiles so only the ones on screen are drawn
+        const ax=lerp(X[j],X[j+1],a/n),ay=lerp(Y[j],Y[j+1],a/n),bx=lerp(X[j],X[j+1],(a+1)/n),by=lerp(Y[j],Y[j+1],(a+1)/n),key=Math.floor((ax+bx)/2/TILE)+','+Math.floor((ay+by)/2/TILE);
+        let t=roads.tiles.get(key);if(!t)roads.tiles.set(key,t=[null,null,null,null]);const p=t[c]??=new Path2D();if(was!==key||!a&&!j)p.moveTo(ax,ay);was=key;p.lineTo(bx,by)}}}})}
+// highways, main streets, other streets, ramps: real width in metres, thinnest line, and the zooms over which they fade in
+const ROAD=[[22,1.5,-1.7,-.8],[15,1.1,-.6,.8],[9,.75,1.1,1.9],[6,.6,2,2.6]];
+function drawStreets(cx,k,z,ox,oy,w,h){
+  const seen=[];for(let j=Math.floor(-oy/k/TILE-.4),J=(h-oy)/k/TILE+.4;j<=J;j++)for(let i=Math.floor(-ox/k/TILE-.4),I=(w-ox)/k/TILE+.4;i<=I;i++){const t=roads.tiles.get(i+','+j);if(t)seen.push(t)}
+  cx.lineCap='round';cx.lineJoin='round';
+  const go=(c,w,colour)=>{cx.lineWidth=w/k;cx.strokeStyle=colour;for(const t of seen)if(t[c])cx.stroke(t[c])},px=c=>Math.max(ROAD[c][1]*lerp(.65,1,clamp((z+.8)/1.8)),ROAD[c][0]*k),show=c=>smooth((z-ROAD[c][2])/(ROAD[c][3]-ROAD[c][2])),body=z>2.9;
+  for(const edge of body?[true,false]:[false])for(const c of[2,3,1,0]){const a=show(c);if(!a)continue;cx.globalAlpha=a;if(edge)go(c,px(c)+1.6,C_.kerb);else go(c,px(c),body?C_.road[c?1:0]:C_.thin[c])}
+  cx.globalAlpha=1}
+// street names lie along their street. They are worked out a tile at a time, clear of the subway and its station names, and then stay put
+function streetStep(N,lay){
+  const key=N.p+lay.step+(lay.edge?'e':'')+(focus||'');let s=roads.steps.get(key);if(s)return s;
+  const k=lay.k,S=spread(N,k),C=64,boxes=new Map(),rails=new Map(),anchors=new Map(),add=(m,i,j,v)=>{const c=j*65536+i,l=m.get(c);if(l)l.push(v);else m.set(c,[v])};
+  const box=(x,y,w,h)=>{const b=[x,y,x+w,y+h];for(let j=Math.floor(y/C);j<=Math.floor((y+h)/C);j++)for(let i=Math.floor(x/C);i<=Math.floor((x+w)/C);i++)add(boxes,i,j,b)};
+  for(const l of lay.labels){const p=spot(S,l.m,0,0);box((p[0]+p[2])/2+l.dx-2,(p[1]+p[3])/2+l.dy-1,l.w+4,l.h+2)}for(const e of lay.ends){const p=spot(S,e.m,0,0);box((p[0]+p[2])/2+e.dx-1,(p[1]+p[3])/2+e.dy-1,e.w+2,e.d+2)}
+  for(const m of N.marks){if(focus&&!m.r.includes(focus))continue;const p=spot(S,m,0,0),r=dotSize(S.z)+2;box(Math.min(p[0],p[2])-r,Math.min(p[1],p[3])-r,Math.abs(p[0]-p[2])+2*r,Math.abs(p[1]-p[3])+2*r)}for(const[t,x,y,f]of[...lay.boro,...lay.hoods,...lay.sea]){const w=measure(t,f);box(x*k-w/2-3,y*k-9,w+6,18)}
+  for(const c of N.C){const l=c.lod[S.L],h=S.tot[c.id]/2;for(let j=0;j<l.n-1;j++){const g=[l.x[j]*k,l.y[j]*k,l.x[j+1]*k,l.y[j+1]*k,h],n=Math.max(1,Math.ceil(Math.hypot(g[2]-g[0],g[3]-g[1])/C));let was;for(let a=0;a<=n;a++){const i=Math.floor(lerp(g[0],g[2],a/n)/C),q=Math.floor(lerp(g[1],g[3],a/n)/C),at=i+','+q;if(at!==was)for(let y=q-1;y<=q+1;y++)for(let x=i-1;x<=i+1;x++)add(rails,x,y,g);was=at}}}
+  // each street has the same resting places for its name at every zoom, with more in between as you get closer, and one near each end
+  for(const l of roads.lines){if(l.c>1&&S.z<3.15||l.c&&S.z<2.3)continue;if(!l.s){l.s=[0];for(let i=1;i<l.x.length;i++)l.s.push(l.s[i-1]+Math.hypot(l.x[i]-l.x[i-1],l.y[i]-l.y[i-1]))}
+    const len=l.s[l.s.length-1];if(len*k<34)continue;const m=clamp(Math.floor(Math.log2(len*k/150)),1,9),n=2**m,d=len/n;for(let j=0;j<=n;j++){const a=j?j<n?d*j:len-d*.3:d*.3,[x,y]=along(l,a),t=Math.floor(x/TILE)+','+Math.floor(y/TILE);let o=anchors.get(t);if(!o)anchors.set(t,o=[]);o.push([l.c*10+(j%n?j&1?m:m-Math.log2(j&-j):m+1),l,a,d])}}
+  s={k,C,step:lay.step,who:N.p+(focus||''),boxes,rails,anchors,ink:new Map(),done:new Map(),put:new Map(),add};roads.steps.set(key,s);if(roads.steps.size>5)roads.steps.delete(roads.steps.keys().next().value);return s}
+function along(l,a){let i=1;while(i<l.s.length-1&&l.s[i]<a)i++;const t=(a-l.s[i-1])/(l.s[i]-l.s[i-1]||1);return[lerp(l.x[i-1],l.x[i],t),lerp(l.y[i-1],l.y[i],t),i]}
+const SLIDE=[0,.25,-.25,.125,-.125,.375,-.375];                          // where else along the street to try if the first spot is taken
+function nameTile(s,key){
+  const out=[],{k,C}=s,at=(x,y)=>Math.floor(y/C)*65536+Math.floor(x/C),todo=(s.anchors.get(key)||[]).sort((a,b)=>a[0]-b[0]||a[1].id-b[1].id);
+  for(const[,l,a0,gap]of todo){const t=roads.names[l.name],fs=l.c?k>.45?11.5:10.5:11,f=`500 ${fs}px ${FONT}`,w=measure(t,f),half=(w/2+3)/k,len=l.s[l.s.length-1],n=Math.max(2,Math.ceil(w/fs)),r=fs*.62,mine=s.put.get(l.name)||[];
+    for(const slide of SLIDE){const a=a0+slide*gap;if(a-half<0||a+half>len)continue;const c=along(l,a);if(mine.some(b=>Math.hypot(b[0]-c[0],b[1]-c[1])*k<w+95))continue;   // not again so soon, nor on both sides of a divided road
+      const A=along(l,a-half),B=along(l,a+half),dx=B[0]-A[0],dy=B[1]-A[1],D=Math.hypot(dx,dy);if(D*k<w)continue;let bend=0;for(let i=A[2];i<B[2];i++)bend=Math.max(bend,Math.abs((l.x[i]-A[0])*dy-(l.y[i]-A[1])*dx)/D*k);if(bend>2.4)continue;
+      const mx=(A[0]+B[0])/2*k,my=(A[1]+B[1])/2*k,ux=dx/D,uy=dy/D,beads=o=>Array.from({length:n},(_,i)=>{const q=(i/(n-1)-.5)*(w-fs*.8);return[mx+ux*q-uy*o,my+uy*q+ux*o]});
+      const hit=o=>{const l=beads(o);                                       // 0: clear, 1: taken, more: a subway line runs along here
+        for(const[x,y]of l){const c=at(x,y);for(const b of s.boxes.get(c)||NONE)if(x>b[0]-r&&x<b[2]+r&&y>b[1]-r&&y<b[3]+r)return 1;for(let j=-1;j<2;j++)for(let e=-1;e<2;e++)for(const b of s.ink.get(c+j*65536+e)||NONE)if(Math.hypot(b[0]-x,b[1]-y)<b[2]+r)return 1}
+        for(const[x,y]of l)for(const g of s.rails.get(at(x,y))||NONE){const vx=g[2]-g[0],vy=g[3]-g[1],L=vx*vx+vy*vy,t=L?clamp(((x-g[0])*vx+(y-g[1])*vy)/L):0;if(Math.hypot(x-g[0]-t*vx,y-g[1]-t*vy)<g[4]+r)return 2+g[4]}return 0};
+      const h=hit(0),off=h===1?undefined:h?[h-2+fs*.95,2-h-fs*.95].find(v=>!hit(v)):0;if(off===undefined)continue;   // step aside if a train runs under this street
+      for(const[x,y]of beads(off))s.add(s.ink,Math.floor(x/C),Math.floor(y/C),[x,y,r+3]);let ang=Math.atan2(dy,dx);if(ang>1.5||ang<-1.64)ang+=ang>0?-Math.PI:Math.PI;
+      out.push([t,mx/k,my/k,-uy*off,ux*off,ang,f,fs]);mine.push(c);s.put.set(l.name,mine);break}}
+  s.done.set(key,out);return out}
+function drawStreetNames(N,lay,k,z,ox,oy,busy){                               // true while there are tiles left to do
+  if(z<.9)return false;const last=roads.last,near=busy&&last&&last.who===N.p+(focus||'')&&Math.abs(last.step-lay.step)<3,s=near?last:streetStep(N,lay),keys=[],t0=performance.now();let more=false;
+  const e=160/k/TILE;for(let j=Math.floor(-oy/k/TILE-e),J=(H-oy)/k/TILE+e;j<=J;j++)for(let i=Math.floor(-ox/k/TILE-e),I=(W-ox)/k/TILE+e;i<=I;i++){const key=i+','+j;keys.push(key);if(!s.done.has(key)){if(performance.now()-t0<9)nameTile(s,key);else more=true}}
+  if(!more)roads.last=s;const from=more&&roads.last||s;                    // until all are done, keep showing the ones from the zoom before
+  cx.textAlign='center';cx.textBaseline='alphabetic';cx.lineJoin='round';cx.lineWidth=2.4;cx.strokeStyle=z>2.9?C_.road[1]:C_.ground;cx.fillStyle=C_.street;const q=DPR;let font='';
+  for(const key of keys)for(const[t,x,y,dx,dy,a,f,fs]of from.done.get(key)||NONE){const px=x*k+ox+dx,py=y*k+oy+dy;if(px<-90||py<-90||px>W+90||py>H+90)continue;const c=Math.cos(a)*q,n=Math.sin(a)*q;cx.setTransform(c,n,-n,c,px*q,py*q);if(f!==font)cx.font=font=f;cx.strokeText(t,0,fs*.35);cx.fillText(t,0,fs*.35)}
+  cx.setTransform(q,0,0,q,0,0);return more}
+function showStreets(v){opt.streets=v;save();$('#streets').setAttribute('aria-pressed',v);if(v)loadStreets();else settle();dirty=true}
+
+/* ---------- the ground: water, land and streets, painted once on a bigger sheet that slides along while you move ---------- */
+const under=document.createElement('canvas'),gx=under.getContext('2d',{alpha:false});let held=null,rush=0;   // rush: a trackpad is still scrolling until then
+function ground(k,z,busy){
+  const q=DPR,town=opt.streets&&roads.state==='ready',u=held?k/held.k:0,dx=held?(held.x-cam.x)*k:0,dy=held?(held.y-cam.y)*k:0,far=busy?1:.5,ok=held&&held.town===town&&held.C_===C_&&held.q===q&&held.W===W&&held.H===H&&(busy?u>.7&&u<1.45:u===1);
+  if(!ok||Math.abs(dx)>(held.w*u-W)/2*far+.5||Math.abs(dy)>(held.h*u-H)/2*far+.5){   // stretch it a little while zooming, paint it afresh when you stop
+    const more=clamp((13e6/(W*H*q*q)-1)/1.24),pw=Math.round(W*q*(1+.6*more)),ph=Math.round(H*q*(1+.4*more)),w=pw/q,h=ph/q,ox=w/2-cam.x*k,oy=h/2-cam.y*k;if(under.width!==pw||under.height!==ph){under.width=pw;under.height=ph}
+    gx.setTransform(q,0,0,q,0,0);gx.globalAlpha=1;gx.fillStyle=C_.water;gx.fillRect(0,0,w,h);gx.setTransform(q*k,0,0,q*k,q*ox,q*oy);
+    gx.fillStyle=C_.outer;gx.fill(LAND.outer);gx.fillStyle=town?C_.ground:C_.land;gx.fill(LAND.city);gx.fillStyle=C_.park;gx.fill(LAND.parks);gx.fillStyle=C_.air;gx.fill(LAND.air);if(town)drawStreets(gx,k,z,ox,oy,w,h);
+    held={k,x:cam.x,y:cam.y,w,h,q,W,H,C_,town}}
+  const n=k/held.k,x=(W/2+(held.x-cam.x)*k-held.w*n/2)*q,y=(H/2+(held.y-cam.y)*k-held.h*n/2)*q;cx.setTransform(1,0,0,1,0,0);cx.globalAlpha=1;
+  if(n===1)cx.drawImage(under,Math.round(x),Math.round(y));else cx.drawImage(under,x,y,held.w*n*q,held.h*n*q);return town}
 
 /* ---------- how lines sit side by side at a zoom ---------- */
 function spread(N,k){
@@ -259,7 +334,7 @@ function wrap(t,f,max){
   if(measure(t,f)<=max)return[t];let best=null;
   for(let i=1;i<t.length;i++){if(t[i]!==' '&&t[i]!=='-'&&t[i]!=='/')continue;const a=t.slice(0,t[i]===' '?i:i+1),b=t.slice(i+1).trim();if(!b)continue;const w=Math.max(measure(a,f),measure(b,f));if(!best||w<best[0])best=[w,a.trim(),b]}
   return best?[best[1],best[2]]:[t]}
-const STEP=6,LOW=-9,HIGH=29;
+const STEP=6,LOW=-9,HIGH=37;
 // text size for a zoom. Names shrink as you zoom out instead of going away
 const SIZES=[[-1.5,5.2],[-.8,5.6],[0,6.8],[.8,8.4],[1.5,10],[2,11.2],[2.6,12],[3.4,13],[5,15]];
 const sizeAt=z=>{if(z<=SIZES[0][0])return SIZES[0][1];for(let i=1;i<SIZES.length;i++)if(z<SIZES[i][0]){const[a,b]=SIZES[i-1],[c,d]=SIZES[i];return lerp(b,d,(z-a)/(c-a))}return SIZES[SIZES.length-1][1]};
@@ -268,18 +343,20 @@ function shape(L){                                                       // a na
   if(L.kinds)return L.kinds;const f=`${weight(L)} 100px ${FONT}`;L.kinds=[{ls:[L.text],w:measure(L.text,f)/100}];
   const two=wrap(L.text,f,1);if(two.length>1&&L.text.length>8)L.kinds.push({ls:two,w:Math.max(...two.map(t=>measure(t,f)))/100});
   return L.kinds}
+const perRow=n=>n>6?Math.ceil(n/2):n;                                       // more than six logos go in two rows
 const COMPASS=Array.from({length:24},(_,i)=>[Math.cos(i*Math.PI/12),Math.sin(i*Math.PI/12)]);
-let SAT=new Int32Array(0);
+let SAT=new Int32Array(0),edgeStep=-99;                                   // edgeStep: up to this zoom step the whole map is on screen
+const keyOf=(step,fr)=>step+(fr||'')+(!fr&&step<=edgeStep?'e':'');
 function layout(N,step,fr){
-  const key=step+(fr||'');if(N.layouts.has(key))return N.layouts.get(key);
+  const edge=!fr&&step<=edgeStep,key=keyOf(step,fr);if(N.layouts.has(key))return N.layouts.get(key);
   const k=K0*2**(step/STEP),S=spread(N,k),z=S.z,on=m=>!fr||m.r.includes(fr);
   // where the lines run, as a grid that can tell at once how much of a box lies on lines
-  const cell=z<1?2:z<2.6?3:z<3.4?5:z<4.2?8:13,x0=(BOX[0]-6500)*k,y0=(BOX[1]-2500)*k,gw=Math.ceil((BOX[2]-BOX[0]+13000)*k/cell)+2,gh=Math.ceil((BOX[3]-BOX[1]+5000)*k/cell)+2;
+  const cell=z<1?2:z<2.6?3:z<3.4?5:z<4.2?8:13*2**Math.max(0,z-4.5),x0=(BOX[0]-6500)*k,y0=(BOX[1]-2500)*k,gw=Math.ceil((BOX[2]-BOX[0]+13000)*k/cell)+2,gh=Math.ceil((BOX[3]-BOX[1]+5000)*k/cell)+2;
   if(SAT.length<gw*gh)SAT=new Int32Array(gw*gh);else SAT.fill(0,0,gw*gh);
   for(const c of N.C){if(fr&&!c.r.includes(fr))continue;const l=c.lod[S.L],h=S.tot[c.id]/2;for(let j=0;j<l.n-1;j++){const ax=l.x[j]*k,ay=l.y[j]*k,bx=l.x[j+1]*k,by=l.y[j+1]*k,n=Math.max(1,Math.ceil(Math.hypot(bx-ax,by-ay)/(cell*.7)));for(let a=0;a<=n;a++){const x=lerp(ax,bx,a/n),y=lerp(ay,by,a/n);for(let o=-h;;o+=cell*.8){if(o>h)o=h;const i=Math.floor((x+l.sx[j]*o-x0)/cell),q=Math.floor((y+l.sy[j]*o-y0)/cell);if(i>0&&q>0&&i<gw&&q<gh)SAT[q*gw+i]=1;if(o>=h)break}}}}
   for(let j=1;j<gh;j++){let run=0;for(let i=1,n=j*gw+1;i<gw;i++,n++){run+=SAT[n];SAT[n]=run+SAT[n-gw]}}
-  const wall=z<.1?[BOX[0]*k-48,BOX[2]*k+18]:[-1e9,1e9];                  // zoomed right out, names have to end where the screen does
-  const over=(x,y,w,h)=>{if(x<wall[0]||x+w>wall[1])return 1;const a=Math.floor((x-x0)/cell)-1,b=Math.floor((x+w-x0)/cell),c=Math.floor((y-y0)/cell)-1,d=Math.floor((y+h-y0)/cell);return a<0||c<0||b>=gw||d>=gh?1:(SAT[d*gw+b]-SAT[c*gw+b]-SAT[d*gw+a]+SAT[c*gw+a])/((b-a)*(d-c))};
+  const wall=edge?[BOX[0]*k-EDGE.l+3,BOX[1]*k-EDGE.t+3,BOX[2]*k+EDGE.r-3,BOX[3]*k+EDGE.b-5]:[-1e9,-1e9,1e9,1e9];   // zoomed right out, names have to end where the screen does
+  const over=(x,y,w,h)=>{if(x<wall[0]||x+w>wall[2]||y<wall[1]||y+h>wall[3])return 1;const a=Math.floor((x-x0)/cell)-1,b=Math.floor((x+w-x0)/cell),c=Math.floor((y-y0)/cell)-1,d=Math.floor((y+h-y0)/cell);return a<0||c<0||b>=gw||d>=gh?1:(SAT[d*gw+b]-SAT[c*gw+b]-SAT[d*gw+a]+SAT[c*gw+a])/((b-a)*(d-c))};
   // boxes already taken
   const HB=40,taken=new Map(),cells=(b,f)=>{for(let j=Math.floor(b.y/HB),J=Math.floor((b.y+b.h)/HB);j<=J;j++)for(let i=Math.floor(b.x/HB),I=Math.floor((b.x+b.w)/HB);i<=I;i++)f(j*4096+i)};
   const put=b=>cells(b,c=>{const l=taken.get(c);if(l)l.push(b);else taken.set(c,[b])}),pull=b=>cells(b,c=>{const l=taken.get(c);l.splice(l.indexOf(b),1)});
@@ -291,6 +368,9 @@ function layout(N,step,fr){
   const gap=(x,y,w,h,s)=>Math.hypot(Math.max(x-s[2],0,s[1]-x-w),Math.max(y-s[4],0,s[3]-y-h));
   const crowd=(x,y,w,h,mine,far)=>{let near=0;const R=Math.max(dot,Math.min(26,far));for(let j=Math.floor((y-R)/HC),J=Math.floor((y+h+R)/HC);j<=J;j++)for(let i=Math.floor((x-R)/HC),I=Math.floor((x+w+R)/HC);i<=I;i++)for(const s of mid.get(j*4096+i)||NONE){const e=gap(x,y,w,h,s);if(e<dot)return 2;if(e<far&&!mine.includes(s[0]))near=1}return near};   // 2: on top of a stop, 1: another stop is as close as its own
   const passes=(x,y,mine)=>{for(const s of mid.get(Math.floor(y/HC)*4096+Math.floor(x/HC))||NONE)if(gap(x,y,0,0,s)<dot&&!mine.includes(s[0]))return true;return false};
+  // a layout serves a whole zoom step, and by the end of it the stops have spread out a little. Would this name run into another by then?
+  const drift=2**(1/STEP)-1,moves=c=>[((c.s[1]+c.s[2])/2+(c.lead?c.lead[0]:0))*drift,((c.s[3]+c.s[4])/2+(c.lead?c.lead[1]:0))*drift];
+  const meets=c=>{const[u,v]=moves(c);for(const b of hits(c.x-12,c.y-12,c.w+24,c.h+24,0,24)){if(!b.c||b.c===c)continue;const[p,q]=moves(b.c),x=c.x+u-b.x-p,y=c.y+v-b.y-q;if(x<b.w-.3&&x+c.w>.3&&y<b.h-.3&&y+c.h>.3)return true}return false};
   // bullets where lines end: the ones with a clear spot go first, the rest fit in after the names
   const ends=[],late=[],d=z<0?10:z<1?12:z<2.4?15:18,h7=Math.SQRT1_2;
   const tip=(m,t,most)=>{const c=m.c,s=box(m),px=(s[1]+s[2])/2,py=(s[3]+s[4])/2,l=c.lod[Math.min(2,TOL.length-1)],last=m.v===c.n-1,first=m.v===0;let ux,uy,best=null;
@@ -301,14 +381,15 @@ function layout(N,step,fr){
     if(best.e>most)return false;put({x:best.x-1,y:best.y-1,w:w+2,h:d+2});ends.push({m,t,d,w,dx:best.x-px,dy:best.y-py});return true};
   for(const m of N.marks){const t=fr?m.term.filter(q=>q===fr):m.term;if(t.length&&!tip(m,t,fr?99:1.7))late.push([m,t])}
   // station names. Each is tried at a few sizes and places; big, clear of lines and close to its stop is best
-  const F0=fr?Math.max(9,sizeAt(z)):sizeAt(z),rows=z>=2.35,bd=z<3.4?13:15,per=6,cap=fr?[.7,.5]:z<.3?[.3,.2]:z<1.3?[.4,.28]:z<2.3?[.6,.42]:z<3.1?[.8,.6]:[1,1],pad=z<1?.8:2,out=new Map(),was=([1,-1,2,-2].map(d=>N.layouts.get(step+d+(fr||''))).find(Boolean)||{}).slots;   // names keep the side they had at the next zoom if they can
+  const F0=fr?Math.max(9,sizeAt(z)):sizeAt(z),rows=z>=.95,bd=z<2.4?Math.round(lerp(7.5,13,clamp((z-.95)/1.45))*2)/2:z<3.4?13:15,cap=fr?[.7,.5]:z<.3?[.3,.2]:z<1.3?[.4,.28]:z<2.3?[.6,.42]:z<3.1?[.8,.6]:[1,1],pad=z<1?.8:2,out=new Map(),was=([1,-1,2,-2].map(d=>N.layouts.get(keyOf(step+d,fr))).find(Boolean)||{}).slots;   // names keep the side they had at the next zoom if they can
   const fontOf=(L,mul)=>{const fs=Math.max(4.8,Math.round(F0*mul*(L.score>=HUB?1.06:1)*4)/4);return[fs,`${weight(L)} ${fs}px ${FONT}`]};
-  const shrink=fr?[1,.85,.7]:z<1.3?[1,.9,.8]:[1,.9,.8,.7],tiers=[];for(const mul of shrink)for(const b of rows?[1,0]:[0])tiers.push([(1-mul)*7+(rows&&!b?2.2:0),mul,b]);tiers.sort((a,b)=>a[0]-b[0]);
+  const shrink=fr?[1,.85,.7]:z<1.3?[1,.9,.8]:[1,.9,.8,.7],tiers=[];for(const mul of shrink)for(const b of rows?[1,2,0]:[0])tiers.push([(1-mul)*7+(rows?[2.2,z<2.35?.3:0,z<2.35?0:.9][b]:0),mul,b]);tiers.sort((a,b)=>a[0]-b[0]);   // b: 0 no logos, 1 logos under the name, 2 logos after it
+  const grown=(ls,f,w,h,bl,b)=>{const n=bl.length,row=perRow(n)*(bd+1.5)-1.5;return!n?[w,h]:b>1?[Math.max(w,measure(ls[ls.length-1],f)+3+row),h+Math.max(0,bd-h/ls.length)]:[Math.max(w,row),h+(n>6?2:1)*(bd+2)+1]};   // size of a name with its logos
   const stay=1.3,spots=(L,[base,mul,b])=>{                                          // places to try at one size, most natural first
-    const o=[],[fs,f]=fontOf(L,mul),bl=b?L.r:NONE,br=Math.ceil(bl.length/per),bw=Math.min(per,bl.length)*(bd+1.5)-1.5,g=Math.min(4,1.4+fs*.2),lh=fs*1.1,old=was&&was.get(L.key);
-    for(const{ls,w:w1}of shape(L)){const w=Math.max(w1*fs,bw),nl=ls.length*lh,h=nl+br*(bd+2)+(br?1:0),wide=ls.length===1?Math.max(0,w1-8.5)*.5:.5;
+    const o=[],[fs,f]=fontOf(L,mul),bl=b?L.r:NONE,g=Math.min(4,1.4+fs*.2),lh=fs*1.1,old=was&&was.get(L.key);if(b>1&&bl.length>4)return o;
+    for(const{ls,w:w1}of shape(L)){const nl=ls.length*lh,[w,h]=grown(ls,f,w1*fs,nl,bl,b),wide=ls.length===1?Math.max(0,(b>1?w/fs:w1)-8.5)*.5:.5;
       for(let n=0;n<L.ms.length&&n<4;n++){const m=L.ms[n];if(!on(m))continue;const s=box(m),xa=s[1]-r,xb=s[2]+r,ya=s[3]-r,yb=s[4]+r,mx=(xa+xb)/2,my=(ya+yb)/2,v=m.c.lod[0],flat=Math.abs(v.ny[m.v])>Math.abs(v.nx[m.v])*1.6,p0=base+wide+(n?.4:0);
-        const add=(x,y,al,pen,slot)=>{slot+=m.i*8;o.push({L,m,s,x,y,w,h,nl,al,ls,f,fs,lh,bl,slot,pen:p0+pen+(old>=0&&old!==slot?stay:0),e:-1})};
+        const add=(x,y,al,pen,slot)=>{slot+=m.i*8;o.push({L,m,s,x,y,w,h,bare:w1*fs,nl,al,ls,f,fs,lh,bl,b,slot,pen:p0+pen+(old>=0&&old!==slot?stay:0),e:-1})};
         for(const[q,far]of[[0,0],[fs*.9,1.3],[fs*2,2.6]]){
           add(xb+g+q,my-nl/2,'l',far+(flat?1.2:0),0);add(xa-g-q-w,my-nl/2,'r',far+(flat?1.3:.1),1);add(mx-w/2,yb+g*.6+q,'c',far+(flat?.1:1.3),2);add(mx-w/2,ya-g*.6-q-h,'c',far+(flat?0:1.2),3);
           add(xb+g*.7+q,ya-h+fs*.45-q*.6,'l',far+.5,4);add(xb+g*.7+q,yb-fs*.45+q*.6,'l',far+.45,5);add(xa-g*.7-q-w,ya-h+fs*.45-q*.6,'r',far+.6,6);add(xa-g*.7-q-w,yb-fs*.45+q*.6,'r',far+.55,7)}}}
@@ -316,15 +397,18 @@ function layout(N,step,fr){
   const judge=c=>{if(c.e<0){c.q=over(c.x+.5,c.y+.5,c.w-1,c.h-1);c.e=c.q>cap[c.L.score>=HUB?0:1]||crowd(c.x,c.y,c.w,c.nl,c.L.own,gap(c.x,c.y,c.w,c.nl,c.s)+c.fs*.2)?99:c.q*9+c.pen}return c.e<99};
   const seek=L=>{                                                          // the best free place, cheapest tests first
     if(L.at!==key){L.at=key;L.try=[]}let best=null;
-    for(let t=0;t<tiers.length;t++){if(best&&best.e<=tiers[t][0])break;for(const c of L.try[t]??=spots(L,tiers[t])){if(best&&c.pen>=best.e)break;if(judge(c)&&(!best||c.e<best.e)&&!clash(c.x,c.y,c.w,c.h,pad))best=c}}
+    for(let t=0;t<tiers.length;t++){if(best&&best.e<=tiers[t][0])break;for(const c of L.try[t]??=spots(L,tiers[t])){if(best&&c.pen>=best.e)break;if(judge(c)&&(!best||c.e<best.e)&&!clash(c.x,c.y,c.w,c.h,pad)&&!meets(c))best=c}}
     return best};
+  const dress=(c,b)=>{                                                     // put logos on a name where it stands (b: 1 under it, 2 after it) or take them off (0)
+    const bl=b?c.L.r:NONE,nl=c.ls.length*c.lh,[w,h]=grown(c.ls,c.f,c.bare,nl,bl,b),x=c.al==='l'?c.x:c.al==='r'?c.x+c.w-w:c.x+(c.w-w)/2,y=c.slot>=0&&[3,4,6].includes(c.slot&7)?c.y+c.h-h:c.y;pull(c.box);
+    const ok=!b||!clash(x,y,w,h,pad)&&crowd(x,y,w,h,c.L.own,0)<2&&over(x,y,w,h)<=.3&&!meets({...c,x,y,w,h});if(ok)Object.assign(c,{x,y,w,h,b,bl,q:Math.max(c.q,over(x,y,w,h)),box:{x,y,w,h,c}});put(c.box);return ok};
   // every move is written down so a chain of moves that leads nowhere can be taken back
   const log=[],place=c=>{c.box??={x:c.x,y:c.y,w:c.w,h:c.h,c};put(c.box);out.set(c.L.key,c);log.push([c,1])},lift=c=>{pull(c.box);out.delete(c.L.key);log.push([c,0])};
   const back=n=>{while(log.length>n){const[c,was]=log.pop();if(was){pull(c.box);out.delete(c.L.key)}else{put(c.box);out.set(c.L.key,c)}}};
   let tries=0;const settle=(L,deep)=>{                                     // no room? ask one or two neighbours to move over
     const free=seek(L);if(free){place(free);return true}if(!deep)return false;let n=0;
     for(const tier of L.try)for(const c of tier||NONE){if(n>=(deep>1?30:8)||tries>1400)return false;if(!judge(c))continue;const h=hits(c.x,c.y,c.w,c.h,pad,3);if(h.length>deep||h.some(b=>!b.c||b.c.lead))continue;n++;tries++;
-      const mark=log.length,old=h.map(b=>b.c);old.forEach(lift);place(c);if(old.every(o=>settle(o.L,deep-1)&&out.get(o.L.key).e<o.e+(o.L.score>=HUB?2.5:4.5)))return true;back(mark)}
+      const mark=log.length,old=h.map(b=>b.c);old.forEach(lift);const free=!meets(c);place(c);if(free&&old.every(o=>settle(o.L,deep-1)&&out.get(o.L.key).e<o.e+(o.L.score>=HUB?2.5:4.5)))return true;back(mark)}
     return false};
   // still no room: the name goes a little further off, with a thin line back to its stop
   const threads=[],side=(a,b,c)=>(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]),cross=(a,b,c,d)=>side(a,b,c)*side(a,b,d)<0&&side(c,d,a)*side(c,d,b)<0;
@@ -337,46 +421,51 @@ function layout(N,step,fr){
           for(let c=0;c<24;c++){const[ca,sa]=COMPASS[c];const e0=e1+1.4*(1-Math.abs(ca*nx+sa*ny))+(old<0&&old!==-1-c?stay:0);if(e0>=(best?best.e:limit))continue;
             const lx=sx+ca*q,ly=sy+sa*q,x=ca>.3?lx+1:ca<-.3?lx-w-1:lx-w/2,y=sa>.8?ly:sa<-.8?ly-h:ly-h/2,u=over(x,y,w,h);if(u>cap[0])continue;let e=e0+u*9,along=0;if(e>=(best?best.e:limit)||clash(x,y,w,h,pad)||crowd(x,y,w,h,NONE,0)>1)continue;
             const lim=best?best.e:limit;for(let t=.15;t<.98&&e<lim;t+=.12){const tx=lerp(sx,lx,t),ty=lerp(sy,ly,t);if(clash(tx-.5,ty-.5,1,1,.5))e+=9;else{if(passes(tx,ty,L.own))e+=3;if(over(tx,ty,.1,.1)>0)along++}}
-            if(along>4)e+=5;for(const g of threads)if(cross([sx,sy],[lx,ly],g[0],g[1]))e+=4;if(e>=(best?best.e:limit))continue;
-            best={L,m,s,x,y,w,h,nl:h,al:ca>.3?'l':ca<-.3?'r':'c',ls,f,fs,lh,bl:NONE,q:u,e,slot:-1-c,lead:[lx-sx,ly-sy],ends:[[sx,sy],[lx,ly]]}}}}}}
+            if(along>4)e+=5;for(const g of threads)if(cross([sx,sy],[lx,ly],g[0],g[1]))e+=4;if(e>=(best?best.e:limit)||meets({s,x,y,w,h,lead:[lx-sx,ly-sy]}))continue;
+            best={L,m,s,x,y,w,h,bare:w,nl:h,al:ca>.3?'l':ca<-.3?'r':'c',ls,f,fs,lh,bl:NONE,b:0,q:u,e,slot:-1-c,lead:[lx-sx,ly-sy],ends:[[sx,sy],[lx,ly]]}}}}}}
     if(best){place(best);tie(best)}return best};
   const todo=N.labels.filter(L=>!fr||L.r.includes(fr)),hubs=z<1.3&&!fr?todo.filter(L=>L.score>=HUB):NONE;let left=[];for(const L of todo)L.own??=L.ms.map(m=>m.i);
   for(const L of hubs){const c=seek(L);if(c&&c.e<6)place(c);else if(!tether(L))left.push(L)}   // zoomed out, the big stations choose first
   for(const L of todo){if(hubs.includes(L))continue;const c=seek(L);if(c)place(c);else left.push(L)}
   for(let pass=0;pass<2;pass++)left=left.filter(L=>!settle(L,2));
-  left=left.filter(L=>!tether(L));if(z>=.5||fr)left=left.filter(L=>!tether(L,1.6,17));if(z>=1.3||fr)left=left.filter(L=>!tether(L,2.8,60));
+  left=left.filter(L=>!tether(L));
+  if(rows)left=left.filter(L=>{                                            // still stuck: take the logos off the names around it and try again
+    for(const m of L.ms){if(!on(m))continue;const s=box(m);for(const c of out.values())if(c.bl.length&&gap(c.x,c.y,c.w,c.h,s)<34)dress(c,0)}
+    L.at='';const c=seek(L);if(c)place(c);return!c&&!tether(L)});
+  if(z>=.5||fr)left=left.filter(L=>!tether(L,1.6,17));if(z>=1.3||fr)for(const far of[2.8,5])left=left.filter(L=>!tether(L,far,60));
   for(const c of[...out.values()])if(c.lead&&c.e>5){                              // now that all are down, see whether any of those can come closer
     const mark=log.length;untie(c);lift(c);const n=seek(c.L);if(n&&n.e<c.e+1){place(n);continue}const t=tether(c.L);if(!t||t.e>c.e+.01){if(t)untie(t);back(mark);tie(c)}}
   for(const[m,t]of late)tip(m,t,fr?99:4.4);
   for(const c of out.values())if(!c.lead){const[,xa,xb,ya,yb]=c.s,sx=(xa+xb)/2,sy=(ya+yb)/2,lx=clamp(sx,c.x,c.x+c.w),ly=clamp(sy,c.y+c.fs*.3,c.y+c.nl-c.fs*.2),far=gap(c.x,c.y,c.w,c.nl,c.s)-r;
     if(far>c.fs*.8&&far>4.5&&![.35,.6,.85].some(t=>hits(lerp(sx,lx,t)-.5,lerp(sy,ly,t)-.5,1,1,.5,2).some(b=>b!==c.box)))c.lead=[lx-sx,ly-sy]}
-  const names=[...out.values()].map(c=>({key:c.L.key,k0:k,m:c.m,ls:c.ls,f:c.f,fs:c.fs,lh:c.lh,bl:c.bl,bd,per,w:c.w,h:c.h,al:c.al,q:c.q,lead:c.lead,dx:c.x-(c.s[1]+c.s[2])/2,dy:c.y-(c.s[3]+c.s[4])/2,g:c.L.g}));
+  if(rows)for(const c of out.values())if(!c.bl.length)for(const b of c.L.r.length>4?[1]:[2,1])if(dress(c,b))break;   // names that came down without logos get them if there is room after all
+  const names=[...out.values()].map(c=>({key:c.L.key,k0:c.slot<0?k:0,m:c.m,ls:c.ls,f:c.f,fs:c.fs,lh:c.lh,bl:c.bl,b:c.b,bd,w:c.w,h:c.h,al:c.al,q:c.q,lead:c.lead,dx:c.x-(c.s[1]+c.s[2])/2,dy:c.y-(c.s[3]+c.s[4])/2,g:c.L.g}));
   for(const L of todo){L.at='';L.try=null}
   // boroughs, water and neighbourhoods go wherever there is still room
   const free=(x,y,w,h,m)=>!clash(x,y,w,h,1)&&over(x,y,w,h)<=m&&!crowd(x,y,w,h,NONE,0);
   const boro=[];if(z<1.5&&!fr)for(const[t,wx,wy]of M.boroughs){const f=`600 ${z<.6?14:16}px ${FONT}`,w=measure(t,f);for(let i=0;i<60;i++){const a=i*2.4,q=5*Math.sqrt(i),x=wx*k+Math.cos(a)*q-w/2,y=wy*k+Math.sin(a)*q-9;if(free(x-2,y,w+4,18,0)){boro.push([t,(x+w/2)/k,(y+9)/k,f]);put({x:x-2,y,w:w+4,h:18});break}}}
   const sea=[];if(z>.4)for(const[t,wx,wy]of M.water){const f=`italic 500 13px ${FONT}`,w=measure(t,f);if(!free(wx*k-w/2,wy*k-8,w,16,.12))continue;put({x:wx*k-w/2,y:wy*k-8,w,h:16});sea.push([t,wx,wy,f])}
   const hoods=[];if(z>1.1&&z<4.6)for(const[t,wx,wy]of M.hoods){const f=`500 ${z<2.4?12:14}px ${FONT}`,w=measure(t,f),x=wx*k-w/2,y=wy*k-8;if(!free(x-3,y,w+6,16,.05))continue;put({x:x-2,y,w:w+4,h:16});hoods.push([t,wx,wy,f])}
-  const res={slots:new Map([...out].map(([key,c])=>[key,c.slot])),ends,labels:names,hoods,sea,boro,z,missing:left.map(L=>L.text)};N.layouts.set(key,res);if(N.layouts.size>120)N.layouts.delete(N.layouts.keys().next().value);return res}
+  const res={step,edge,k,slots:new Map([...out].map(([key,c])=>[key,c.slot])),ends,labels:names,hoods,sea,boro,z,missing:left.map(L=>L.text)};N.layouts.set(key,res);if(N.layouts.size>120)N.layouts.delete(N.layouts.keys().next().value);return res}
 const stepOf=z=>clamp(Math.floor(z*STEP+1e-6),LOW,HIGH);
 let warmTimer;function warm(){                                           // work out names for the other zoom steps while the map is idle
-  clearTimeout(warmTimer);const N=net(period()),f=focus,c=stepOf(zoomOf(cam.k)),far=stepOf(zoomOf(kMin())),todo=[];for(let d=1;d<=HIGH-LOW;d++)for(const s of[c+d,c-d])if(s>=far&&s<=HIGH&&!N.layouts.has(s+(f||'')))todo.push(s);
+  clearTimeout(warmTimer);const N=net(period()),f=focus,c=stepOf(zoomOf(cam.k)),far=stepOf(zoomOf(kMin())),near=stepOf(zoomOf(kMax())),todo=[];for(let d=1;d<=HIGH-LOW;d++)for(const s of[c+d,c-d])if(s>=far&&s<=near&&!N.layouts.has(keyOf(s,f)))todo.push(s);
   const next=()=>{if(!todo.length||f!==focus||N.p!==period())return;if(!ps.size&&!anim&&!document.hidden)layout(N,todo.shift(),f);warmTimer=setTimeout(next,90)};warmTimer=setTimeout(next,700)}
 const shown=new Map();let lastFrame=0,slow=0;
 
 /* ---------- drawing ---------- */
 const ORDER=['S','K','L','P','N','Y','O','B','G','R'];
-function drawBullet(x,y,d,r){cx.fillStyle=R[r][0];cx.beginPath();cx.arc(x+d/2,y+d/2,d/2,0,7);cx.fill();cx.fillStyle=DARKTEXT.has(r)?'#111':'#fff';cx.font=`700 ${d*.74}px ${FONT}`;cx.textAlign='center';cx.textBaseline='alphabetic';cx.fillText(short(r),x+d/2,y+d/2+d*.265);return d}
+function drawBullet(x,y,d,r,ring){if(ring){cx.fillStyle=C_.halo;cx.beginPath();cx.arc(x+d/2,y+d/2,d/2+1.3,0,7);cx.fill()}cx.fillStyle=R[r][0];cx.beginPath();cx.arc(x+d/2,y+d/2,d/2,0,7);cx.fill();cx.fillStyle=DARKTEXT.has(r)?'#111':'#fff';cx.font=`700 ${d*.74}px ${FONT}`;cx.textAlign='center';cx.textBaseline='alphabetic';cx.fillText(short(r),x+d/2,y+d/2+d*.265);return d}
 function halo(t,x,y,f,fill,w=3.4){cx.font=f;cx.lineWidth=w;cx.strokeStyle=C_.halo;cx.lineJoin='round';cx.strokeText(t,x,y);cx.fillStyle=fill;cx.fillText(t,x,y)}
 function draw(now){
   const N=net(period()),k=cam.k,S=spread(N,k),z=S.z,ox=W/2-cam.x*k,oy=H/2-cam.y*k,q=DPR;
-  cx.setTransform(q,0,0,q,0,0);cx.globalAlpha=1;cx.setLineDash([]);cx.fillStyle=C_.water;cx.fillRect(0,0,W,H);
-  cx.setTransform(q*k,0,0,q*k,q*ox,q*oy);
-  cx.fillStyle=C_.outer;cx.fill(LAND.outer);cx.fillStyle=C_.land;cx.fill(LAND.city);cx.fillStyle=C_.park;cx.fill(LAND.parks);cx.fillStyle=C_.air;cx.fill(LAND.air);
+  const busy=ps.size>0||!!anim||rush>0,town=ground(k,z,busy);
   cx.setTransform(q,0,0,q,0,0);cx.lineCap='round';cx.lineJoin='round';
-  const lay=layout(N,stepOf(z),focus),see=(x,y,m=60)=>x>-m&&y>-m&&x<W+m&&y<H+m;
+  const step=stepOf(z),near=busy&&[0,1,-1,2,-2,3,-3].map(d=>N.layouts.get(keyOf(step+d,focus))).find(Boolean),lay=near||layout(N,step,focus),   // while you are moving, borrow the names of a zoom close by rather than stop to place new ones
+    see=(x,y,m=60)=>x>-m&&y>-m&&x<W+m&&y<H+m;
   // place names
-  cx.textAlign='center';cx.textBaseline='middle';const say=(l,c)=>{for(const[t,x,y,f]of l){const a=x*k+ox,b=y*k+oy;if(see(a,b)){cx.font=f;cx.fillStyle=c;cx.fillText(t,a,b)}}};
+  cx.textAlign='center';cx.textBaseline='middle';const say=(l,c)=>{for(const[t,x,y,f]of l){const a=x*k+ox,b=y*k+oy;if(see(a,b)){cx.font=f;if(town){cx.lineWidth=3;cx.strokeStyle=C_.ground;cx.strokeText(t,a,b)}cx.fillStyle=c;cx.fillText(t,a,b)}}};
+  const more=town&&drawStreetNames(N,lay,k,z,ox,oy,busy);cx.textBaseline='middle';
   say(lay.boro,C_.boro);say(lay.sea,C_.wtext);say(lay.hoods,C_.hood);
   // subway lines, one colour at a time
   const vis=N.C.filter(c=>c.bb[2]*k+ox>-50&&c.bb[0]*k+ox<W+50&&c.bb[3]*k+oy>-50&&c.bb[1]*k+oy<H+50),cas=lerp(.7,1.5,clamp(z/3));
@@ -400,7 +489,7 @@ function draw(now){
   for(const l of lay.labels){const v=shown.get(l.key);if(v){if(v.l.m!==l.m){v.x=l.dx;v.y=l.dy}v.l=l;v.on=true}else shown.set(l.key,{l,x:l.dx,y:l.dy,a:still1?1:0,on:true})}
   for(const[key,v]of shown){v.a=clamp(v.a+(v.on?1:-1)*dt/(still.matches?1:150));if(!v.on&&!v.a||v.l.m.c!==N.C[v.l.m.c.id]){shown.delete(key);continue}if((v.on&&v.a<1)||!v.on)moving=true;
     const l=v.l;if(v.x!==l.dx||v.y!==l.dy){v.x=lerp(v.x,l.dx,glide);v.y=lerp(v.y,l.dy,glide);if(Math.abs(v.x-l.dx)+Math.abs(v.y-l.dy)<.4){v.x=l.dx;v.y=l.dy}else moving=true}
-    const s=spots.get(l.m);if(!s)continue;const g=l.lead?k/l.k0-1:0,px=(s[0]+s[2])/2,py=(s[1]+s[3])/2,gx=g&&l.lead[0]*g,gy=g&&l.lead[1]*g,x=px+v.x+gx,y=py+v.y+gy;if(x>W+4||x+l.w<-4||y>H+4||y+l.h<-4)continue;
+    const s=spots.get(l.m);if(!s)continue;const g=l.k0?k/l.k0-1:0,px=(s[0]+s[2])/2,py=(s[1]+s[3])/2,gx=g&&l.lead[0]*g,gy=g&&l.lead[1]*g,x=px+v.x+gx,y=py+v.y+gy;if(x>W+4||x+l.w<-4||y>H+4||y+l.h<-4)continue;
     text.push([l,x,y,v.a]);if(l.lead&&v.on){threads++;thread.moveTo(px,py);thread.lineTo(px+l.lead[0]+gx+v.x-l.dx,py+l.lead[1]+gy+v.y-l.dy)}}
   if(threads){cx.lineCap='butt';cx.lineWidth=2.6;cx.strokeStyle=C_.halo;cx.stroke(thread);cx.lineWidth=.9;cx.strokeStyle=C_.ink;cx.stroke(thread);cx.lineCap='round'}
   const caps=new Path2D(),links=new Path2D();
@@ -412,20 +501,24 @@ function draw(now){
   // line ends
   for(const e of lay.ends){const s=spots.get(e.m);if(!s)continue;let x=(s[0]+s[2])/2+e.dx;const y=(s[1]+s[3])/2+e.dy;for(const t of e.t){const w=e.d;cx.fillStyle=C_.land;cx.beginPath();cx.roundRect(x-1.2,y-1.2,w+2.4,e.d+2.4,e.d);cx.fill();drawBullet(x,y,e.d,t);x+=w+1.5}}
   // names. The pale edge is only for names that cross a line, and waits until you stop moving if the phone is struggling
-  const plain=slow>10&&(ps.size>0||anim);cx.textBaseline='alphabetic';let font='';
+  const plain=slow>10&&busy;cx.textBaseline='alphabetic';let font='';
   for(const[l,x,y0,a]of text){cx.globalAlpha=a;cx.textAlign=l.al==='c'?'center':l.al==='r'?'right':'left';const tx=l.al==='c'?x+l.w/2:l.al==='r'?x+l.w:x;let y=y0;if(l.f!==font)cx.font=font=l.f;
-    if(l.q>0&&!plain){cx.lineWidth=1.1+l.fs*.2;cx.strokeStyle=C_.halo;cx.lineJoin='round';l.ls.forEach((t,i)=>cx.strokeText(t,tx,y+l.lh*(i+1)-l.fs*.27))}
-    cx.fillStyle=C_.ink;for(const t of l.ls){y+=l.lh;cx.fillText(t,tx,y-l.fs*.27)}
-    if(l.bl.length){font='';const al=cx.textAlign;y+=1;for(let i=0;i<l.bl.length;i+=l.per){const row=l.bl.slice(i,i+l.per),w=row.length*(l.bd+1.5)-1.5;let bx=al==='center'?tx-w/2:al==='right'?tx-w:x;for(const t of row)bx+=drawBullet(bx,y+1,l.bd,t)+1.5;y+=l.bd+2}}}
+    const edge=(l.q>0||town)&&!plain,after=l.b>1&&l.bl.length,wide=after?l.bl.length*(l.bd+1.5)+1.5:0;   // logos on the same line push that line's text over
+    const from=i=>after&&i===l.ls.length-1&&l.al!=='l'?tx-wide*(l.al==='r'?1:.5):tx;
+    if(edge){cx.lineWidth=1.1+l.fs*.2;cx.strokeStyle=C_.halo;cx.lineJoin='round';l.ls.forEach((t,i)=>cx.strokeText(t,from(i),y+l.lh*(i+1)-l.fs*.27))}
+    cx.fillStyle=C_.ink;l.ls.forEach((t,i)=>{y+=l.lh;cx.fillText(t,from(i),y-l.fs*.27)});
+    if(after){font='';const w=measure(l.ls[l.ls.length-1],l.f),x0=from(l.ls.length-1);let bx=(l.al==='l'?x0+w:l.al==='r'?x0:x0+w/2)+3;for(const t of l.bl)bx+=drawBullet(bx,y-l.fs*.62-l.bd/2,l.bd,t,edge)+1.5}
+    else if(l.bl.length){font='';const al=cx.textAlign;y+=1;const per=perRow(l.bl.length);for(let i=0;i<l.bl.length;i+=per){const row=l.bl.slice(i,i+per),w=row.length*(l.bd+1.5)-1.5;let bx=al==='center'?tx-w/2:al==='right'?tx-w:x;for(const t of row)bx+=drawBullet(bx,y+1,l.bd,t,edge)+1.5;y+=l.bd+2}}}
   cx.globalAlpha=1;
   // selected station, your position, zoom ring
   if(sel)for(const m of N.byGroup.get(sel)||[]){const s=spots.get(m)||spot(S,m,ox,oy);cx.beginPath();cx.moveTo(s[0],s[1]);cx.lineTo(s[2]+.01,s[3]);cx.strokeStyle='#2f7de1';cx.lineWidth=2*r+11;cx.globalAlpha=.35;cx.stroke();cx.globalAlpha=1;cx.lineWidth=2*r+5;cx.stroke();cx.strokeStyle='#fff';cx.lineWidth=2*r;cx.stroke()}
   if(me){const x=me.x*k+ox,y=me.y*k+oy;cx.beginPath();cx.arc(x,y,Math.max(12,me.r*k),0,7);cx.fillStyle='#2f7de133';cx.fill();cx.beginPath();cx.arc(x,y,7,0,7);cx.fillStyle='#2f7de1';cx.strokeStyle='#fff';cx.lineWidth=3;cx.stroke();cx.fill()}
   if(ring){cx.beginPath();cx.arc(ring.x,ring.y,ring.r,0,7);cx.strokeStyle='#fff';cx.lineWidth=5;cx.globalAlpha=.8;cx.stroke();cx.strokeStyle='#2f7de1';cx.lineWidth=2.5;cx.globalAlpha=1;cx.stroke()}
-  lastFrame=now;return moving}
+  lastFrame=now;return moving||more}
 function frame(now){
   if(anim){const t=clamp((now-anim.t0)/anim.ms);anim.step(t);if(!anim.free)keepIn();dirty=true;if(t>=1){const d=anim.done;anim=null;d&&d()}}
   if(dirty&&W){dirty=false;const gap=now-lastFrame;if(gap<200)slow=clamp(slow+(gap>26?2:-1),0,40);try{if(draw(now))dirty=true}catch(e){console.error(e)}}
+  if(rush&&now>rush){rush=0;dirty=true}
   requestAnimationFrame(frame)}
 
 /* ---------- touch ---------- */
@@ -451,7 +544,7 @@ cv.addEventListener('pointermove',e=>{
   else if(mode==='second'&&Math.abs(p.y-g.y0)>5){mode='slide';g.y0=p.y}
   if(mode==='slide'){const n=(p.y-g.y0)*(opt.flip?-1:1);zoomAt(g.x,g.y,g.k0*2**(n/PER2X));ring={x:g.x,y:g.y,r:clamp(22+n*.12,8,60)}}
   else if(mode==='pinch'&&ps.size===2){const[a,b]=[...ps.values()],d=Math.hypot(a.x-b.x,a.y-b.y)||1,mx=(a.x+b.x)/2,my=(a.y+b.y)/2;if(Math.abs(d-g.d)>8||Math.hypot(mx-g.mx,my-g.my)>8)g.moved=true;
-    if(g.moved){cam.k=clamp(g.k0*d/g.d,kMin(),KMAX);cam.x=g.wx-(mx-W/2)/cam.k;cam.y=g.wy-(my-H/2)/cam.k;keepIn();dirty=true}}
+    if(g.moved){cam.k=clamp(g.k0*d/g.d,kMin(),kMax());cam.x=g.wx-(mx-W/2)/cam.k;cam.y=g.wy-(my-H/2)/cam.k;keepIn();dirty=true}}
 });
 function lift(e){
   if(!ps.has(e.pointerId))return;const p=ps.get(e.pointerId);ps.delete(e.pointerId);
@@ -460,16 +553,16 @@ function lift(e){
   else if(mode==='slide'){last.t=-1e9;mode='';ring=null;dirty=true;save()}
   else if(mode==='pinch'){if(!g.moved&&e.timeStamp-g.t<TAP&&ps.size===1){const k=cam.k,x=g.mx,y=g.my;animate(220,t=>zoomAt(x,y,k*2**-(1-(1-t)**2)),save);mode='wait'}else if(ps.size===1){mode='pan';g={trail:[]}}save()}
   else if(mode==='pan'){mode='';const t=g.trail,a=t[0],b=t[t.length-1];if(a&&b&&b.t>a.t&&e.timeStamp-b.t<90&&!still.matches){let vx=(b.x-a.x)/(b.t-a.t),vy=(b.y-a.y)/(b.t-a.t);const v=Math.hypot(vx,vy);if(v>.12){const m=Math.min(1,3.2/v),x=cam.x,y=cam.y,d=330/cam.k;animate(900,q=>{const s=1-(1-q)**4;cam.x=x-vx*m*d*s;cam.y=y-vy*m*d*s},save)}}save()}
-  if(!ps.size&&mode==='wait')mode=''}
+  if(!ps.size){dirty=true;if(mode==='wait')mode=''}}
 cv.addEventListener('pointerup',lift);cv.addEventListener('pointercancel',lift);
-cv.addEventListener('wheel',e=>{e.preventDefault();anim=null;const p=at(e);zoomAt(p.x,p.y,cam.k*2**(-e.deltaY*(e.deltaMode?18:1)/(e.ctrlKey?90:320)));save()},{passive:false});
+cv.addEventListener('wheel',e=>{e.preventDefault();anim=null;rush=performance.now()+160;const p=at(e);zoomAt(p.x,p.y,cam.k*2**(-e.deltaY*(e.deltaMode?18:1)/(e.ctrlKey?90:320)));save()},{passive:false});
 cv.addEventListener('keydown',e=>{const s=90/cam.k,k={ArrowLeft:[-s,0],ArrowRight:[s,0],ArrowUp:[0,-s],ArrowDown:[0,s]}[e.key];
   if(k){cam.x+=k[0];cam.y+=k[1];keepIn();dirty=true}else if(e.key==='+'||e.key==='=')zoomAt(W/2,H/2,cam.k*1.4);else if(e.key==='-')zoomAt(W/2,H/2,cam.k/1.4);else return;e.preventDefault();save()});
 function tapped(x,y){
   const N=net(period()),S=spread(N,cam.k),ox=W/2-cam.x*cam.k,oy=H/2-cam.y*cam.k;let best=null;
   const seg=(ax,ay,bx,by)=>{const dx=bx-ax,dy=by-ay,L=dx*dx+dy*dy,t=L?clamp(((x-ax)*dx+(y-ay)*dy)/L):0;return Math.hypot(x-ax-t*dx,y-ay-t*dy)};
   for(const m of N.marks){if(focus&&!m.r.includes(focus))continue;const s=spot(S,m,ox,oy),d=seg(...s);if(d<24&&(!best||d<best[0]))best=[d,m.g]}
-  let name=null;for(const l of layout(N,stepOf(S.z),focus).labels){const s=spot(S,l.m,ox,oy),g=l.lead?cam.k/l.k0-1:0,a=(s[0]+s[2])/2+l.dx+(g&&l.lead[0]*g),b=(s[1]+s[3])/2+l.dy+(g&&l.lead[1]*g),d=Math.hypot(Math.max(a-x,0,x-a-l.w),Math.max(b-y,0,y-b-l.h));if(d<5&&(!name||d<name[0]))name=[d,l.g]}
+  let name=null;for(const l of layout(N,stepOf(S.z),focus).labels){const s=spot(S,l.m,ox,oy),g=l.k0?cam.k/l.k0-1:0,a=(s[0]+s[2])/2+l.dx+(g&&l.lead[0]*g),b=(s[1]+s[3])/2+l.dy+(g&&l.lead[1]*g),d=Math.hypot(Math.max(a-x,0,x-a-l.w),Math.max(b-y,0,y-b-l.h));if(d<5&&(!name||d<name[0]))name=[d,l.g]}
   if(best&&best[0]<11&&S.z>.9)return openStation(best[1]);if(name)return openStation(name[1]);if(best&&S.z>.9)return openStation(best[1]);
   let line=null;for(const c of N.C)for(let i=0;i<c.r.length;i++){if(c.bb[2]*cam.k+ox<x-30||c.bb[0]*cam.k+ox>x+30||c.bb[3]*cam.k+oy<y-30||c.bb[1]*cam.k+oy>y+30)continue;const a=points(S,c,i,ox,oy);for(let j=0;j<a.length-2;j+=2){const d=seg(a[j],a[j+1],a[j+2],a[j+3]);if(d<13&&(!line||d<line[0]))line=[d,c.r[i]]}}
   if(line)return openLine(line[1],false);
@@ -524,12 +617,12 @@ function having(cat){return byOrder([...status.line].filter(([,s])=>s.cat===cat)
 function fresh(){const t=status.at&&when(status.at);return{live:'Live, checked '+t,example:'Example from '+dhm.format(status.at*1000)+', not live',off:'Offline. Alerts are hidden.',wait:'Checking for alerts'}[status.mode]}
 const icon=p=>`<svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true">${p}</svg>`,FLAG={
   bad:icon('<circle cx="13" cy="13" r="11.5" fill="#d82233"/><path d="M7 13h12" stroke="#fff" stroke-width="4"/>'),
-  warn:icon('<path d="M13 3 24.2 22.5H1.800z" fill="#f6bc26" stroke="#141414" stroke-width="1.8" stroke-linejoin="round"/><path d="M13 9.5v6" stroke="#141414" stroke-width="2.6" stroke-linecap="round"/><circle cx="13" cy="19" r="1.500" fill="#141414"/>'),
-  ok:icon('<circle cx="13" cy="13" r="11.5" fill="#00853e"/><path d="m7.800 13.400 3.600 3.600 7-7.400" fill="none" stroke="#fff" stroke-width="2.800" stroke-linecap="round" stroke-linejoin="round"/>'),
-  off:icon('<g fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round"><path d="M3 10.500a15 15 0 0 1 5-3.300M12.500 6A15 15 0 0 1 23 10.500M6.700 14.500a9.500 9.500 0 0 1 4-2.300M15.800 12.500a9.500 9.500 0 0 1 3.500 2M4 4l18 18"/></g><circle cx="13" cy="19.500" r="1.900" fill="currentColor"/>'),
-  wait:icon('<g fill="currentColor"><circle cx="5.500" cy="13" r="2"/><circle cx="13" cy="13" r="2"/><circle cx="20.500" cy="13" r="2"/></g>')};
+  warn:icon('<path d="M13 3 24.2 22.5H1.8z" fill="#f6bc26" stroke="#141414" stroke-width="1.8" stroke-linejoin="round"/><path d="M13 9.5v6" stroke="#141414" stroke-width="2.6" stroke-linecap="round"/><circle cx="13" cy="19" r="1.5" fill="#141414"/>'),
+  ok:icon('<circle cx="13" cy="13" r="11.5" fill="#00853e"/><path d="m7.8 13.4 3.6 3.6 7-7.4" fill="none" stroke="#fff" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>'),
+  off:icon('<g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M3 10.5a15 15 0 0 1 5-3.3M12.5 6A15 15 0 0 1 23 10.5M6.7 14.5a9.5 9.5 0 0 1 4-2.3M15.8 12.5a9.5 9.5 0 0 1 3.5 2M4 4l18 18"/></g><circle cx="13" cy="19.5" r="1.9" fill="currentColor"/>'),
+  wait:icon('<g fill="currentColor"><circle cx="5.5" cy="13" r="2"/><circle cx="13" cy="13" r="2"/><circle cx="20.5" cy="13" r="2"/></g>')};
 function drawBar(){
-  const most=Math.max(4,Math.floor(((sideways.matches?330:Math.min((W||360)-24,420))-164)/30)),row=(t,l)=>{const s=l.length>most?l.slice(0,most-1):l;return`<span class="row"><b>${t}</b><span>${s.map(r=>bullet(r)).join('')}${s.length<l.length?`<span class="more">+${l.length-s.length}</span>`:''}</span></span>`};
+  const most=Math.max(4,Math.floor(((beside.matches?330:Math.min((W||360)-24,420))-164)/30)),row=(t,l)=>{const s=l.length>most?l.slice(0,most-1):l;return`<span class="row"><b>${t}</b><span>${s.map(r=>bullet(r)).join('')}${s.length<l.length?`<span class="more">+${l.length-s.length}</span>`:''}</span></span>`};
   const mine=opt.mine,first=l=>[...l.filter(r=>mine.includes(r)),...l.filter(r=>!mine.includes(r))],out=first(having('out')),part=first(having('part')),slow=first(having('delay')),chg=first(having('change')),h=[];
   $('#bar').classList.toggle('off',status.mode==='off');
   if(status.mode==='off');else if(status.mode==='wait')h.push(`<span class="row"><b style="width:auto">Line status</b></span>`);
@@ -540,7 +633,7 @@ function drawBar(){
   $('#flag').innerHTML=FLAG[look]+(n?`<span>${n}</span>`:'');$('#flag').setAttribute('aria-label',(status.mode==='off'?'Offline. ':all||(look==='ok'?'No delays reported. ':'Checking for delays. '))+(opt.fold?'Show the delay card':'Minimize the delay card'));
   $('#flag').setAttribute('aria-expanded',!opt.fold&&!document.body.classList.contains('sheeted'));$('#card').classList.toggle('off',opt.fold);
   document.documentElement.style.setProperty('--under',(opt.fold?64:72+$('#card').offsetHeight)+'px');if(lastFrame&&!ps.size&&!anim)settle()}
-function fold(v){opt.fold=v;save();drawBar();dirty=true}
+function fold(v){opt.fold=v;save();drawBar();reach();warm();dirty=true}
 
 /* ---------- sheets ---------- */
 let view=null;const sheet=$('#sheet');
@@ -587,9 +680,9 @@ function openSettings(what){
   const render=again=>show(what==='per'?'Which map':'Settings','',
     (what==='per'?'':`<h3>One-finger zoom</h3><p class="mute">Double-tap and hold, then slide.</p><div role="radiogroup" aria-label="One-finger zoom">${o('flip',0,'Slide down to zoom in',!opt.flip)}${o('flip',1,'Slide up to zoom in',opt.flip)}</div><h3>Which map</h3>`)+
     `<div role="radiogroup" aria-label="Which map">${o('per','auto',`Automatic (now ${PER[autoPeriod()].toLowerCase()})`,opt.per==='auto')}${o('per','day','Weekday, 6 AM to 11 PM',opt.per==='day')}${o('per','wknd','Weekend, 6 AM to 11 PM',opt.per==='wknd')}${o('per','night','Late night, 11 PM to 6 AM',opt.per==='night')}</div>`+
-    (what==='per'?'':`<h3>On the map</h3><div class="key2"><svg width="56" height="16" aria-hidden="true"><path d="M8 8h40" stroke="#141414" stroke-width="13" stroke-linecap="round"/><path d="M8 8h40" stroke="#fff" stroke-width="9" stroke-linecap="round"/></svg>Joined stations: free transfer</div>${offlineCopy?`<h3>Offline use</h3><p class="mute">${offlineCopy==='saved'?'The map is saved on this phone and opens with no connection. Alerts are hidden until you are back online.':'The map is not saved yet. Open the app again while you have a connection.'}</p>`:''}<p class="mute">Lines and stops from the ${esc(M.feed)}. Alerts from the MTA. This is a personal project, not an MTA app.</p>`),again);
+    (what==='per'?'':`<h3>On the map</h3><div class="key2"><svg width="56" height="16" aria-hidden="true"><path d="M8 8h40" stroke="#141414" stroke-width="13" stroke-linecap="round"/><path d="M8 8h40" stroke="#fff" stroke-width="9" stroke-linecap="round"/></svg>Joined stations: free transfer</div>${offlineCopy?`<h3>Offline use</h3><p class="mute">${offlineCopy==='saved'?'The map is saved on this phone and opens with no connection. Alerts are hidden until you are back online.':'The map is not saved yet. Open the app again while you have a connection.'}</p>`:''}<p class="mute">Lines and stops from the ${esc(M.feed)}. Alerts from the MTA. Streets from NYC Open Data. This is a personal project, not an MTA app.</p>`),again);
   render();view=()=>render(true);dirty=true}
-$('#x').onclick=closeSheet;$('#bar').onclick=openBoard;$('#fold').onclick=()=>fold(true);$('#flag').onclick=()=>{if(document.body.classList.contains('sheeted')){closeSheet();fold(false)}else fold(!opt.fold)};$('#gear').onclick=()=>openSettings();$('#per').onclick=()=>openSettings('per');
+$('#x').onclick=closeSheet;$('#bar').onclick=openBoard;$('#fold').onclick=()=>fold(true);$('#flag').onclick=()=>{if(document.body.classList.contains('sheeted')){closeSheet();fold(false)}else fold(!opt.fold)};$('#streets').onclick=()=>showStreets(!opt.streets);$('#gear').onclick=()=>openSettings();$('#per').onclick=()=>openSettings('per');
 $('#in').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
   if(d.line)openLine(d.line);else if(d.fit)fit(d.fit);
   else if(d.mine){opt.mine=opt.mine.includes(d.mine)?opt.mine.filter(r=>r!==d.mine):[...opt.mine,d.mine];save();drawBar();view&&view()}
@@ -614,16 +707,16 @@ if(!FRAMED&&'serviceWorker'in navigator&&window.isSecureContext){
     document.addEventListener('visibilitychange',()=>{if(document.hidden)return;seen=performance.now();used=false;if(Date.now()-asked>6e5)look()});
     return sw.ready}).then(async()=>{
   try{await navigator.storage?.persist?.()}catch{}                       // ask the phone not to clear the saved copy
-  offlineCopy=await caches.match('map-data.js')&&await caches.match('index.html')?'saved':'missing';
+  offlineCopy=await caches.match('map-data.js',{ignoreSearch:true})&&await caches.match('index.html',{ignoreSearch:true})?'saved':'missing';
   if(offlineCopy==='saved'&&!opt.stored){opt.stored=true;save();tell('Map saved on this phone. It now works offline.')}
   if(view)view()}).catch(()=>{offlineCopy='missing'});}
 
 /* ---------- start ---------- */
-theme();new ResizeObserver(()=>{const w=W,h=H;resize();if(w!==W||h!==H){drawBar();keepIn()}}).observe(document.body);resize();
+theme();new ResizeObserver(()=>{const w=W,h=H;resize();if(w!==W||h!==H){drawBar();reach();keepIn();warm()}}).observe(document.body);resize();
 shownPer=period();$('#per').textContent=PER[shownPer];drawBar();
-{const v=saved.at,ok=v&&isFinite(v.x)&&isFinite(v.y)&&isFinite(v.k);if(ok)Object.assign(cam,{x:v.x,y:v.y,k:v.k});else{const r=room();cam.k=clamp(W/6000,.058,.11);cam.x=-500+(r.r-r.l)/2/cam.k;cam.y=700+(r.b-r.t)/2/cam.k}if(W)keepIn()}   // first open: Manhattan and downtown Brooklyn
-requestAnimationFrame(frame);poll();warm();
-window.subway={cam,status,readFeed,apply,opt,net,layout,spread,spot};               // handy in the browser console
+{const v=saved.at,ok=v&&isFinite(v.x)&&isFinite(v.y)&&isFinite(v.k);if(ok)Object.assign(cam,{x:v.x,y:v.y,k:v.k});else{const r=room();cam.k=clamp(W/6000,.058,.11);cam.x=-500+(r.r-r.l)/2/cam.k;cam.y=700+(r.b-r.t)/2/cam.k}if(W){reach();keepIn()}}   // first open: Manhattan and downtown Brooklyn
+if(opt.streets)showStreets(true);requestAnimationFrame(frame);poll();warm();
+window.subway={cam,status,readFeed,apply,opt,net,layout,stepOf,spread,spot,roads};               // handy in the browser console
 }
 </script>
 </body>
