@@ -135,11 +135,17 @@ def main():
         for i in range(1, 9): touch('touchMove', (200 - 15 * i, 500 + 15 * i)); wait(12)
         touch('touchEnd'); wait(900); b = page.evaluate('[subway.cam.x,subway.cam.y,subway.cam.k]')
         check('the map cannot be dragged away', abs(a[0] - b[0]) * b[2] < 40 and abs(a[1] - b[1]) * b[2] < 40)
-        # names: all of them from the first view inwards, as many as fit further out, and never on top of each other
-        names = page.evaluate("""()=>{const o={bad:0,min:{}};for(const p of['day','wknd','night']){const N=subway.net(p),all=N.labels.length;for(let s=-6;s<=37;s++){const l=subway.layout(N,s);if(s>=11)o.min[p]=Math.min(o.min[p]??1,l.labels.length/all);if(s===-4)o[p]=l.labels.length;
+        # names: every station up close, fewer as you zoom out, and never on top of each other
+        names = page.evaluate("""()=>{const o={bad:0,crowd:0,long:0,blink:{},first:{},close:{},far:{},big:[]};for(const p of['day','wknd','night']){const N=subway.net(p),all=N.labels.length,seen=[];for(let s=-6;s<=37;s++){const l=subway.layout(N,s),part=l.labels.length/all;seen.push(new Set(l.labels.map(n=>n.key)));
+            if(s>=10)o.first[p]=Math.min(o.first[p]??1,part);if(s>=12)o.close[p]=Math.min(o.close[p]??1,part);if(s===-5){o.far[p]=l.labels.length;o.big.push(l.labels.map(n=>n.ls.join(' ').replace(/- /g,'-')))}if(s<8)for(const n of l.labels)if(n.lead)o.long=Math.max(o.long,Math.hypot(...n.lead));
             for(const f of[0,.99]){const k=.02*2**((s+f)/6),S=subway.spread(N,k),B=l.labels.map(n=>{const q=subway.spot(S,n.m,0,0),g=n.k0?k/n.k0-1:0,x=(q[0]+q[2])/2+n.dx+(g&&n.lead[0]*g),y=(q[1]+q[3])/2+n.dy+(g&&n.lead[1]*g);return[x,y,x+n.w,y+n.h]});
-            for(let i=0;i<B.length;i++)for(let j=0;j<i;j++)if(Math.min(B[i][2],B[j][2])-Math.max(B[i][0],B[j][0])>2&&Math.min(B[i][3],B[j][3])-Math.max(B[i][1],B[j][1])>2)o.bad++}}}return o}""")
-        check('every station is named from the first view inwards', min(names['min'].values()) == 1, names['min']); check('over 100 names even fully zoomed out', min(names[p] for p in ('day', 'wknd', 'night')) > 100, {p: names[p] for p in ('day', 'wknd', 'night')}); check('names never overlap', names['bad'] == 0, names['bad'])
+            if(!f)for(const[X,Y]of[[900,600],[-500,270],[-500,-6000],[3500,4500],[8000,-500]])o.crowd=Math.max(o.crowd,B.filter(b=>b[2]>X*k-195&&b[0]<X*k+195&&b[3]>Y*k-422&&b[1]<Y*k+422).length);
+            for(let i=0;i<B.length;i++)for(let j=0;j<i;j++)if(Math.min(B[i][2],B[j][2])-Math.max(B[i][0],B[j][0])>2&&Math.min(B[i][3],B[j][3])-Math.max(B[i][1],B[j][1])>2)o.bad++}}
+            o.blink[p]=N.labels.reduce((n,L)=>{const a=seen.findIndex(x=>x.has(L.key));return n+seen.slice(Math.max(1,a)).filter(x=>!x.has(L.key)).length},0)}return o}""")
+        check('nearly every station is named in the first view, and all of them a little closer', min(names['first'].values()) >= .95 and min(names['close'].values()) == 1, names['first'])
+        check('zoomed right out, only big stations and the ends of lines are named', all(20 <= n <= 40 for n in names['far'].values()) and all({'Times Sq-42 St', 'Atlantic Av-Barclays Ctr', 'Broadway Junction', 'Coney Island-Stillwell Av'} <= set(b) for b in names['big']), names['far'])
+        check('never more than 150 names on a phone screen', names['crowd'] <= 150, names['crowd']); check('names stay close to their stops when zoomed out', names['long'] < 60, round(names['long']))
+        check('names that are showing stay as you zoom in', max(names['blink'].values()) <= 10, names['blink']); check('names never overlap', names['bad'] == 0, names['bad'])
         logos = page.evaluate("[.04,.05,.065,.1].map(k=>{const l=subway.layout(subway.net('day'),subway.stepOf(Math.log2(k/.02))).labels;return[k,Math.round(100*l.filter(n=>n.bl.length).length/l.length)]})")
         check('line logos show well before the first view', logos[0][1] >= 70 and logos[2][1] >= 85 and logos[3][1] >= 92, {k: f'{v}%' for k, v in logos})
         # streets

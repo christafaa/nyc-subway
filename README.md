@@ -28,7 +28,7 @@ Open it once from the new icon while you're online, and wait for "Map saved on t
 ## What it does
 
 - **True shape:** nothing is stretched. The map is turned 29 degrees so Manhattan stands upright. Zooming out stops once every subway stop is in view.
-- **Station names at every zoom:** all of them from the opening view inwards. Further out they shrink, and where there isn't room for every name the biggest stations go first. Line logos sit beside the names until you are well zoomed out.
+- **Station names that suit the zoom:** every station up close, then fewer as you zoom out, until only the big stations and the ends of lines are left. Line logos sit beside the names until you are well zoomed out.
 - **Streets:** streets and their names lie under the subway lines, in Manhattan, the Bronx, Brooklyn and Queens. The layers button at the top hides them.
 - **Zoom with one finger:** double-tap and hold, then slide down to zoom in or up to zoom out. Settings can flip the direction. Pinch, double-tap and two-finger tap work too.
 - **Delays:** reads the MTA's alerts every minute while the app is open. The icon at the top left counts the lines with delays or suspensions. Tap it to see which ones.

@@ -168,6 +168,11 @@ function net(p){
   const labels=[];for(const[g,ms]of byGroup){const by=new Map();for(const m of ms){const t=m.names.map(n=>M.names[n]).join(' / ');if(!by.has(t))by.set(t,[]);by.get(t).push(m)}
     for(const[t,l]of by){const rs=RID.filter(r=>l.some(m=>m.r.includes(r)));l.sort((a,b)=>b.r.length-a.r.length);labels.push({key:g+t,g,text:t,ms:l,r:rs,end:l.some(m=>m.term.length),score:rs.length*2+(ms.length-1)*3+new Set(rs.map(r=>R[r][1])).size*2+(l.some(m=>m.term.length)?4:0)})}}
   labels.sort((a,b)=>b.score-a.score);
+  // how far each station is from any that matters more. Zoomed out, only stations well apart from those are named, so the big ones and the ends of lines come first
+  const at=labels.map(l=>{const m=l.ms[0];return[m.c.x[m.v],m.c.y[m.v]]}),worth=labels.map(l=>l.score+(l.end?3:0)),left=labels.map((l,i)=>(l.apart=1e9,i));
+  while(left.length){let b=0;for(let q=1;q<left.length;q++){const d=worth[left[q]]-worth[left[b]];if(d>0||!d&&labels[left[q]].apart>labels[left[b]].apart)b=q}
+    const[i]=left.splice(b,1);for(const j of left)labels[j].apart=Math.min(labels[j].apart,Math.hypot(at[i][0]-at[j][0],at[i][1]-at[j][1]))}
+  for(const l of labels)if(l.score<8)l.apart*=.65;                        // small stops wait a little longer
   const running=new Set(C.flatMap(c=>c.r));
   return nets[p]={p,C,marks,byGroup,labels,running,layouts:new Map()}}
 
@@ -327,7 +332,7 @@ function spot(S,m,ox,oy){                                                // the 
   return[x+a[0],y+a[1],x+b[0],y+b[1]]}
 const dotSize=z=>z<1?1.42+z*.58:z<3?lerp(2,3.5,(z-1)/2):lerp(3.5,5,clamp((z-3)/2));
 
-/* ---------- names: every station keeps one. Placed once per zoom step so they hold still while you move ---------- */
+/* ---------- names: every station up close, fewer as you zoom out. Placed once per zoom step so they hold still while you move ---------- */
 const FONT='"Helvetica Neue",Helvetica,Arial,sans-serif',mc=document.createElement('canvas').getContext('2d'),wide=new Map();
 const measure=(t,f)=>{const k=f+t;let w=wide.get(k);if(w===undefined){mc.font=f;w=mc.measureText(t).width;wide.set(k,w)}return w};
 function wrap(t,f,max){
@@ -335,9 +340,9 @@ function wrap(t,f,max){
   for(let i=1;i<t.length;i++){if(t[i]!==' '&&t[i]!=='-'&&t[i]!=='/')continue;const a=t.slice(0,t[i]===' '?i:i+1),b=t.slice(i+1).trim();if(!b)continue;const w=Math.max(measure(a,f),measure(b,f));if(!best||w<best[0])best=[w,a.trim(),b]}
   return best?[best[1],best[2]]:[t]}
 const STEP=6,LOW=-9,HIGH=37;
-// text size for a zoom. Names shrink as you zoom out instead of going away
-const SIZES=[[-1.5,5.2],[-.8,5.6],[0,6.8],[.8,8.4],[1.5,10],[2,11.2],[2.6,12],[3.4,13],[5,15]];
-const sizeAt=z=>{if(z<=SIZES[0][0])return SIZES[0][1];for(let i=1;i<SIZES.length;i++)if(z<SIZES[i][0]){const[a,b]=SIZES[i-1],[c,d]=SIZES[i];return lerp(b,d,(z-a)/(c-a))}return SIZES[SIZES.length-1][1]};
+const between=(l,z)=>{if(z<=l[0][0])return l[0][1];for(let i=1;i<l.length;i++)if(z<l[i][0]){const[a,b]=l[i-1],[c,d]=l[i];return lerp(b,d,(z-a)/(c-a))}return l[l.length-1][1]};
+const sizeAt=z=>between([[1.2,9.8],[1.5,10.2],[2,11.2],[2.6,12],[3.4,13],[5,15]],z);                  // text size for a zoom
+const apartAt=z=>between([[-.8,28],[.4,36],[1,28],[1.5,14],[1.75,0]],z);                              // how many pixels a named station keeps from any that matters more
 const HUB=12,weight=L=>L.score>=HUB?700:500,NONE=[];
 function shape(L){                                                       // a name on one line or two, measured once at 1px
   if(L.kinds)return L.kinds;const f=`${weight(L)} 100px ${FONT}`;L.kinds=[{ls:[L.text],w:measure(L.text,f)/100}];
@@ -381,7 +386,7 @@ function layout(N,step,fr){
     if(best.e>most)return false;put({x:best.x-1,y:best.y-1,w:w+2,h:d+2});ends.push({m,t,d,w,dx:best.x-px,dy:best.y-py});return true};
   for(const m of N.marks){const t=fr?m.term.filter(q=>q===fr):m.term;if(t.length&&!tip(m,t,fr?99:1.7))late.push([m,t])}
   // station names. Each is tried at a few sizes and places; big, clear of lines and close to its stop is best
-  const F0=fr?Math.max(9,sizeAt(z)):sizeAt(z),rows=z>=.95,bd=z<2.4?Math.round(lerp(7.5,13,clamp((z-.95)/1.45))*2)/2:z<3.4?13:15,cap=fr?[.7,.5]:z<.3?[.3,.2]:z<1.3?[.4,.28]:z<2.3?[.6,.42]:z<3.1?[.8,.6]:[1,1],pad=z<1?.8:2,out=new Map(),was=([1,-1,2,-2].map(d=>N.layouts.get(keyOf(step+d,fr))).find(Boolean)||{}).slots;   // names keep the side they had at the next zoom if they can
+  const F0=fr&&z<1.2?9:sizeAt(z),rows=z>=.95,bd=z<2.4?Math.round(lerp(7.5,13,clamp((z-.95)/1.45))*2)/2:z<3.4?13:15,cap=fr?[.7,.5]:z<.3?[.3,.2]:z<1.3?[.4,.28]:z<2.3?[.6,.42]:z<3.1?[.8,.6]:[1,1],pad=z<1?.8:2,out=new Map(),was=([1,-1,2,-2].map(d=>N.layouts.get(keyOf(step+d,fr))).find(Boolean)||{}).slots;   // names keep the side they had at the next zoom if they can
   const fontOf=(L,mul)=>{const fs=Math.max(4.8,Math.round(F0*mul*(L.score>=HUB?1.06:1)*4)/4);return[fs,`${weight(L)} ${fs}px ${FONT}`]};
   const shrink=fr?[1,.85,.7]:z<1.3?[1,.9,.8]:[1,.9,.8,.7],tiers=[];for(const mul of shrink)for(const b of rows?[1,2,0]:[0])tiers.push([(1-mul)*7+(rows?[2.2,z<2.35?.3:0,z<2.35?0:.9][b]:0),mul,b]);tiers.sort((a,b)=>a[0]-b[0]);   // b: 0 no logos, 1 logos under the name, 2 logos after it
   const grown=(ls,f,w,h,bl,b)=>{const n=bl.length,row=perRow(n)*(bd+1.5)-1.5;return!n?[w,h]:b>1?[Math.max(w,measure(ls[ls.length-1],f)+3+row),h+Math.max(0,bd-h/ls.length)]:[Math.max(w,row),h+(n>6?2:1)*(bd+2)+1]};   // size of a name with its logos
@@ -389,15 +394,18 @@ function layout(N,step,fr){
     const o=[],[fs,f]=fontOf(L,mul),bl=b?L.r:NONE,g=Math.min(4,1.4+fs*.2),lh=fs*1.1,old=was&&was.get(L.key);if(b>1&&bl.length>4)return o;
     for(const{ls,w:w1}of shape(L)){const nl=ls.length*lh,[w,h]=grown(ls,f,w1*fs,nl,bl,b),wide=ls.length===1?Math.max(0,(b>1?w/fs:w1)-8.5)*.5:.5;
       for(let n=0;n<L.ms.length&&n<4;n++){const m=L.ms[n];if(!on(m))continue;const s=box(m),xa=s[1]-r,xb=s[2]+r,ya=s[3]-r,yb=s[4]+r,mx=(xa+xb)/2,my=(ya+yb)/2,v=m.c.lod[0],flat=Math.abs(v.ny[m.v])>Math.abs(v.nx[m.v])*1.6,p0=base+wide+(n?.4:0);
-        const add=(x,y,al,pen,slot)=>{slot+=m.i*8;o.push({L,m,s,x,y,w,h,bare:w1*fs,nl,al,ls,f,fs,lh,bl,b,slot,pen:p0+pen+(old>=0&&old!==slot?stay:0),e:-1})};
-        for(const[q,far]of[[0,0],[fs*.9,1.3],[fs*2,2.6]]){
+        let set=0;const add=(x,y,al,pen,slot)=>{slot+=m.i*8;o.push({L,m,s,x,y,w,h,bare:w1*fs,nl,al,ls,f,fs,lh,bl,b,slot,set,pen:p0+pen+(old>=0&&old!==slot?stay:0),e:-1})};
+        for(const[q,far]of[[0,0],[fs*.9,1.3],[fs*2,2.6]]){set=far;
           add(xb+g+q,my-nl/2,'l',far+(flat?1.2:0),0);add(xa-g-q-w,my-nl/2,'r',far+(flat?1.3:.1),1);add(mx-w/2,yb+g*.6+q,'c',far+(flat?.1:1.3),2);add(mx-w/2,ya-g*.6-q-h,'c',far+(flat?0:1.2),3);
           add(xb+g*.7+q,ya-h+fs*.45-q*.6,'l',far+.5,4);add(xb+g*.7+q,yb-fs*.45+q*.6,'l',far+.45,5);add(xa-g*.7-q-w,ya-h+fs*.45-q*.6,'r',far+.6,6);add(xa-g*.7-q-w,yb-fs*.45+q*.6,'r',far+.55,7)}}}
     return o.sort((a,b)=>a.pen-b.pen)};
   const judge=c=>{if(c.e<0){c.q=over(c.x+.5,c.y+.5,c.w-1,c.h-1);c.e=c.q>cap[c.L.score>=HUB?0:1]||crowd(c.x,c.y,c.w,c.nl,c.L.own,gap(c.x,c.y,c.w,c.nl,c.s)+c.fs*.2)?99:c.q*9+c.pen}return c.e<99};
+  const way=c=>{                                                           // the line from a stop to its name, and whether nothing is in between
+    const[,xa,xb,ya,yb]=c.s,sx=(xa+xb)/2,sy=(ya+yb)/2,lx=clamp(sx,c.x,c.x+c.w),ly=clamp(sy,c.y+c.fs*.3,c.y+c.nl-c.fs*.2);return[lx-sx,ly-sy,![.35,.6,.85].some(t=>hits(lerp(sx,lx,t)-.5,lerp(sy,ly,t)-.5,1,1,.5,2).some(b=>b!==c.box))]};
+  const lost=c=>c.set>2&&!way(c)[2];                                       // set well off from its stop, with something between the two
   const seek=L=>{                                                          // the best free place, cheapest tests first
     if(L.at!==key){L.at=key;L.try=[]}let best=null;
-    for(let t=0;t<tiers.length;t++){if(best&&best.e<=tiers[t][0])break;for(const c of L.try[t]??=spots(L,tiers[t])){if(best&&c.pen>=best.e)break;if(judge(c)&&(!best||c.e<best.e)&&!clash(c.x,c.y,c.w,c.h,pad)&&!meets(c))best=c}}
+    for(let t=0;t<tiers.length;t++){if(best&&best.e<=tiers[t][0])break;for(const c of L.try[t]??=spots(L,tiers[t])){if(best&&c.pen>=best.e)break;if(judge(c)&&(!best||c.e<best.e)&&!clash(c.x,c.y,c.w,c.h,pad)&&!meets(c)&&!lost(c))best=c}}
     return best};
   const dress=(c,b)=>{                                                     // put logos on a name where it stands (b: 1 under it, 2 after it) or take them off (0)
     const bl=b?c.L.r:NONE,nl=c.ls.length*c.lh,[w,h]=grown(c.ls,c.f,c.bare,nl,bl,b),x=c.al==='l'?c.x:c.al==='r'?c.x+c.w-w:c.x+(c.w-w)/2,y=c.slot>=0&&[3,4,6].includes(c.slot&7)?c.y+c.h-h:c.y;pull(c.box);
@@ -407,14 +415,14 @@ function layout(N,step,fr){
   const back=n=>{while(log.length>n){const[c,was]=log.pop();if(was){pull(c.box);out.delete(c.L.key)}else{put(c.box);out.set(c.L.key,c)}}};
   let tries=0;const settle=(L,deep)=>{                                     // no room? ask one or two neighbours to move over
     const free=seek(L);if(free){place(free);return true}if(!deep)return false;let n=0;
-    for(const tier of L.try)for(const c of tier||NONE){if(n>=(deep>1?30:8)||tries>1400)return false;if(!judge(c))continue;const h=hits(c.x,c.y,c.w,c.h,pad,3);if(h.length>deep||h.some(b=>!b.c||b.c.lead))continue;n++;tries++;
+    for(const tier of L.try)for(const c of tier||NONE){if(n>=(deep>1?30:8)||tries>1400)return false;if(!judge(c))continue;const h=hits(c.x,c.y,c.w,c.h,pad,3);if(h.length>deep||h.some(b=>!b.c||b.c.lead)||lost(c))continue;n++;tries++;
       const mark=log.length,old=h.map(b=>b.c);old.forEach(lift);const free=!meets(c);place(c);if(free&&old.every(o=>settle(o.L,deep-1)&&out.get(o.L.key).e<o.e+(o.L.score>=HUB?2.5:4.5)))return true;back(mark)}
     return false};
   // still no room: the name goes a little further off, with a thin line back to its stop
   const threads=[],side=(a,b,c)=>(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]),cross=(a,b,c,d)=>side(a,b,c)*side(a,b,d)<0&&side(c,d,a)*side(c,d,b)<0;
   const tie=c=>{threads.push(c.ends);const[[ax,ay],[bx,by]]=c.ends,n=Math.max(2,Math.round(Math.hypot(bx-ax,by-ay)/4));c.beads=[];for(let i=1;i<n;i++){const b={x:lerp(ax,bx,i/n)-.5,y:lerp(ay,by,i/n)-.5,w:1,h:1};c.beads.push(b);put(b)}};
   const untie=c=>{threads.splice(threads.indexOf(c.ends),1);c.beads.forEach(pull)};
-  const tether=(L,more=1,limit=L.score>=HUB||fr||z>=1?12:z<.5?6.5:8)=>{let best=null;const old=was&&was.get(L.key);const reach=(z<.5?30:z<1.3?42:58)*more;
+  const tether=(L,more=1,limit=z<1&&L.score<HUB?9:12)=>{let best=null;const old=was&&was.get(L.key);const reach=(z<1.3?40:58)*more;
     for(const mul of shrink){const[fs,f]=fontOf(L,mul),lh=fs*1.1;
       for(const{ls,w:w1}of shape(L)){const w=w1*fs,h=ls.length*lh;for(let n=0;n<L.ms.length&&n<4;n++){const m=L.ms[n];if(!on(m))continue;const s=box(m),sx=(s[1]+s[2])/2,sy=(s[3]+s[4])/2,v=m.c.lod[0],nx=v.nx[m.v],ny=v.ny[m.v];
         for(let q=8;q<=reach;q+=3){const e1=2+(1-mul)*7+q*.11+(n?.3:0);if(e1>=(best?best.e:limit))break;
@@ -424,26 +432,26 @@ function layout(N,step,fr){
             if(along>4)e+=5;for(const g of threads)if(cross([sx,sy],[lx,ly],g[0],g[1]))e+=4;if(e>=(best?best.e:limit)||meets({s,x,y,w,h,lead:[lx-sx,ly-sy]}))continue;
             best={L,m,s,x,y,w,h,bare:w,nl:h,al:ca>.3?'l':ca<-.3?'r':'c',ls,f,fs,lh,bl:NONE,b:0,q:u,e,slot:-1-c,lead:[lx-sx,ly-sy],ends:[[sx,sy],[lx,ly]]}}}}}}
     if(best){place(best);tie(best)}return best};
-  const todo=N.labels.filter(L=>!fr||L.r.includes(fr)),hubs=z<1.3&&!fr?todo.filter(L=>L.score>=HUB):NONE;let left=[];for(const L of todo)L.own??=L.ms.map(m=>m.i);
-  for(const L of hubs){const c=seek(L);if(c&&c.e<6)place(c);else if(!tether(L))left.push(L)}   // zoomed out, the big stations choose first
+  const todo=N.labels.filter(L=>fr?L.r.includes(fr):L.apart*k>=apartAt(z)),hubs=z<1.3&&!fr?todo.filter(L=>L.score>=HUB):NONE;let left=[];for(const L of todo)L.own??=L.ms.map(m=>m.i);
+  for(const L of hubs){const c=seek(L);if(c&&c.e<6)place(c);else if(!tether(L)&&!tether(L,1.25,17))left.push(L)}   // zoomed out, the big stations choose first
+  const free=(x,y,w,h,m)=>!clash(x,y,w,h,1)&&over(x,y,w,h)<=m&&!crowd(x,y,w,h,NONE,0);
+  const boro=[],towns=()=>{if(z<1.5&&!fr)for(const[t,wx,wy]of M.boroughs){const f=`600 ${z<.6?14:16}px ${FONT}`,w=measure(t,f);for(let i=0;i<60;i++){const a=i*2.4,q=5*Math.sqrt(i),x=wx*k+Math.cos(a)*q-w/2,y=wy*k+Math.sin(a)*q-9;if(free(x-2,y,w+4,18,0)){boro.push([t,(x+w/2)/k,(y+9)/k,f]);put({x:x-2,y,w:w+4,h:18});break}}}};if(z<1.3)towns();                                    // the boroughs come before the smaller stations when zoomed out
   for(const L of todo){if(hubs.includes(L))continue;const c=seek(L);if(c)place(c);else left.push(L)}
   for(let pass=0;pass<2;pass++)left=left.filter(L=>!settle(L,2));
   left=left.filter(L=>!tether(L));
   if(rows)left=left.filter(L=>{                                            // still stuck: take the logos off the names around it and try again
     for(const m of L.ms){if(!on(m))continue;const s=box(m);for(const c of out.values())if(c.bl.length&&gap(c.x,c.y,c.w,c.h,s)<34)dress(c,0)}
     L.at='';const c=seek(L);if(c)place(c);return!c&&!tether(L)});
-  if(z>=.5||fr)left=left.filter(L=>!tether(L,1.6,17));if(z>=1.3||fr)for(const far of[2.8,5])left=left.filter(L=>!tether(L,far,60));
+  const all=fr||z>=1.95;left=left.filter(L=>!all&&L.score<HUB||!tether(L,all||z>=1.3?1.6:1.25,17));if(all)for(const far of[2.8,5])left=left.filter(L=>!tether(L,far,60));   // up close every station gets its name, however long the line to it. Further out the small ones wait
   for(const c of[...out.values()])if(c.lead&&c.e>5){                              // now that all are down, see whether any of those can come closer
     const mark=log.length;untie(c);lift(c);const n=seek(c.L);if(n&&n.e<c.e+1){place(n);continue}const t=tether(c.L);if(!t||t.e>c.e+.01){if(t)untie(t);back(mark);tie(c)}}
   for(const[m,t]of late)tip(m,t,fr?99:4.4);
-  for(const c of out.values())if(!c.lead){const[,xa,xb,ya,yb]=c.s,sx=(xa+xb)/2,sy=(ya+yb)/2,lx=clamp(sx,c.x,c.x+c.w),ly=clamp(sy,c.y+c.fs*.3,c.y+c.nl-c.fs*.2),far=gap(c.x,c.y,c.w,c.nl,c.s)-r;
-    if(far>c.fs*.8&&far>4.5&&![.35,.6,.85].some(t=>hits(lerp(sx,lx,t)-.5,lerp(sy,ly,t)-.5,1,1,.5,2).some(b=>b!==c.box)))c.lead=[lx-sx,ly-sy]}
+  for(const c of out.values())if(!c.lead){const far=gap(c.x,c.y,c.w,c.nl,c.s)-r;if(far>c.fs*.8&&far>4.5){const[x,y,free]=way(c);if(free)c.lead=[x,y]}}
   if(rows)for(const c of out.values())if(!c.bl.length)for(const b of c.L.r.length>4?[1]:[2,1])if(dress(c,b))break;   // names that came down without logos get them if there is room after all
   const names=[...out.values()].map(c=>({key:c.L.key,k0:c.slot<0?k:0,m:c.m,ls:c.ls,f:c.f,fs:c.fs,lh:c.lh,bl:c.bl,b:c.b,bd,w:c.w,h:c.h,al:c.al,q:c.q,lead:c.lead,dx:c.x-(c.s[1]+c.s[2])/2,dy:c.y-(c.s[3]+c.s[4])/2,g:c.L.g}));
   for(const L of todo){L.at='';L.try=null}
-  // boroughs, water and neighbourhoods go wherever there is still room
-  const free=(x,y,w,h,m)=>!clash(x,y,w,h,1)&&over(x,y,w,h)<=m&&!crowd(x,y,w,h,NONE,0);
-  const boro=[];if(z<1.5&&!fr)for(const[t,wx,wy]of M.boroughs){const f=`600 ${z<.6?14:16}px ${FONT}`,w=measure(t,f);for(let i=0;i<60;i++){const a=i*2.4,q=5*Math.sqrt(i),x=wx*k+Math.cos(a)*q-w/2,y=wy*k+Math.sin(a)*q-9;if(free(x-2,y,w+4,18,0)){boro.push([t,(x+w/2)/k,(y+9)/k,f]);put({x:x-2,y,w:w+4,h:18});break}}}
+  // water and neighbourhoods, and the boroughs up close, go wherever there is still room
+  if(z>=1.3)towns();
   const sea=[];if(z>.4)for(const[t,wx,wy]of M.water){const f=`italic 500 13px ${FONT}`,w=measure(t,f);if(!free(wx*k-w/2,wy*k-8,w,16,.12))continue;put({x:wx*k-w/2,y:wy*k-8,w,h:16});sea.push([t,wx,wy,f])}
   const hoods=[];if(z>1.1&&z<4.6)for(const[t,wx,wy]of M.hoods){const f=`500 ${z<2.4?12:14}px ${FONT}`,w=measure(t,f),x=wx*k-w/2,y=wy*k-8;if(!free(x-3,y,w+6,16,.05))continue;put({x:x-2,y,w:w+4,h:16});hoods.push([t,wx,wy,f])}
   const res={step,edge,k,slots:new Map([...out].map(([key,c])=>[key,c.slot])),ends,labels:names,hoods,sea,boro,z,missing:left.map(L=>L.text)};N.layouts.set(key,res);if(N.layouts.size>120)N.layouts.delete(N.layouts.keys().next().value);return res}
