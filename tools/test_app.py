@@ -32,7 +32,7 @@ def feed(extra=()):
             'active_period': [{'start': s + shift, **({'end': e + shift} if e else {})} for s, e in a['on']],
             'informed_entity': who, 'header_text': {'translation': [{'text': a['head'], 'language': 'en'}]},
             'transit_realtime.mercury_alert': {'alert_type': a['type'], 'updated_at': a['up'] + shift, 'display_before_active': a['lead']}}})
-    return {'header': {'timestamp': now}, 'entity': out}
+    return {'header': {'timestamp': now - 420}, 'entity': out}   # the real feed is often a few minutes old
 
 def suspended():
     now = int(time.time())
@@ -89,6 +89,9 @@ def main():
         check('tap opens the station', opened() and page.inner_text('#ti') == '14 St-Union Sq'); page.click('#x'); wait(300)
 
         check('alerts show while online', mode()[0] == 'live' and mode()[1] > 5, bar())
+        clock = page.evaluate("new Date().toLocaleTimeString('en-US',{timeZone:'America/New_York',hour:'numeric',minute:'2-digit'})")
+        ago = page.evaluate("new Date(Date.now()-60000).toLocaleTimeString('en-US',{timeZone:'America/New_York',hour:'numeric',minute:'2-digit'})")
+        check('shows when it last looked', any(('checked ' + t).replace('\u202f', ' ') in bar().replace('\u202f', ' ') for t in (clock, ago)), bar()[-24:])
         net['extra'] = [suspended()]; later(61000); wait(6000)
         check('a new suspension pops up', page.is_visible('#toast') and 'Suspended' in bar())
         net['mode'] = 'bad'; later(122000); wait(5600); check('one failed check keeps the alerts', mode()[0] == 'live')

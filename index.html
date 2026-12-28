@@ -451,7 +451,7 @@ let polling=false,lastTry=0,misses=0;
 async function poll(){
   if(polling||document.hidden)return;polling=true;lastTry=Date.now();
   try{const ab=new AbortController(),t=setTimeout(()=>ab.abort(),20000);const r=await fetch(FEED,{cache:'no-cache',signal:ab.signal});if(!r.ok)throw Error(r.status);const j=await r.json();clearTimeout(t);
-    const list=readFeed(j),at=+(j.header&&j.header.timestamp)||Date.now()/1000;apply(list,at,'live');
+    apply(readFeed(j),Date.now()/1000,'live');                             // the time shown is when we looked, not when the MTA last changed its feed
     misses=0;
   }catch{misses++;
     if(window.SAMPLE&&status.mode!=='live')apply(window.SAMPLE.list,window.SAMPLE.at,'example');
