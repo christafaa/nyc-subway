@@ -98,6 +98,9 @@ def main():
         reset(); a = zoom()
         for _ in range(2): touch('touchStart', (200, 400)); wait(35); touch('touchEnd'); wait(80)
         wait(500); check('double-tap zooms in and opens nothing', 1.9 < zoom() / a < 2.1 and not opened())
+        blue = lambda: page.evaluate("(()=>{const q=devicePixelRatio,d=document.querySelector('#cv').getContext('2d').getImageData(150*q,350*q,100*q,100*q).data;let n=0;for(let i=0;i<d.length;i+=4)if(Math.abs(d[i]-47)<6&&Math.abs(d[i+1]-125)<6&&Math.abs(d[i+2]-225)<6)n++;return n})()")
+        reset(); touch('touchStart', (200, 400)); wait(40); touch('touchEnd'); wait(90); touch('touchStart', (200, 400)); wait(150); a = blue(); touch('touchMove', (200, 430)); wait(60); b = blue(); touch('touchEnd'); wait(400)
+        check('no circle under the finger', a == b == 0, [a, b])
         reset(); a = zoom(); touch('touchStart', (150, 400), (250, 400)); wait(50); touch('touchEnd', (150, 400)); touch('touchEnd'); wait(500)
         check('two-finger tap zooms out', .45 < zoom() / a < .55)
         reset(); a = zoom(); touch('touchStart', (150, 400), (250, 400))
@@ -121,12 +124,12 @@ def main():
                 return{lost,left:low(0),top:low(1),right:innerWidth-high(2),bottom:innerHeight-high(3)}})()""")
         for name, size in (('phone', (390, 844)), ('phone held sideways', (844, 390)), ('computer window', (1411, 759))):
             page.set_viewport_size({'width': size[0], 'height': size[1]}); wait(500)
-            for state in ('card open', 'card minimized'):
-                if state == 'card minimized': page.click('#fold'); wait(400)
+            for state in ('card minimized', 'card open'):
+                if state == 'card open': page.click('#flag'); wait(400)
                 m = out_far(); gap = {k: round(v) for k, v in m.items()}
                 check(f'fully zoomed out, all stops, names and logos are on screen ({name}, {state})', m['lost'] == 0, gap)
                 if size[0] == 1411: check('and the map fills the window from top to bottom', m['top'] < 40 and m['bottom'] < 40)
-            page.click('#flag'); wait(400)
+            page.click('#fold'); wait(400)
         page.set_viewport_size({'width': 390, 'height': 844}); wait(500)
         a = page.evaluate('[subway.cam.x,subway.cam.y]'); touch('touchStart', (200, 500))
         for i in range(1, 9): touch('touchMove', (200 - 15 * i, 500 + 15 * i)); wait(12)
@@ -152,10 +155,19 @@ def main():
         wait(500); page.reload(); wait(2500); check('switched back on, they stay on', on() == [True, 'ready'])
         page.evaluate("localStorage.setItem('subway.v1',JSON.stringify({mine:['L'],streets:false}))"); page.reload(); wait(2500)
         check('a phone that had the app before streets were the default gets them too', on() == [True, 'ready'] and page.evaluate('subway.opt.mine.join()') == 'L'); page.evaluate("subway.opt.mine.length=0")
-        # the delay card folds into the icon and stays that way
-        page.click('#fold'); wait(400); hidden = lambda: page.evaluate("getComputedStyle(document.querySelector('#card')).visibility==='hidden'")
-        top = page.evaluate("document.querySelector('#flag').getBoundingClientRect().top"); check('the card folds into an icon at the top', hidden() and top < 60 and page.inner_text('#flag').strip() == '6', page.inner_text('#flag').strip())
-        wait(500); page.reload(); wait(1500); check('and stays folded next time', hidden()); page.click('#flag'); wait(400); check('tapping the icon brings it back', not hidden())
+        # the delay card starts as an icon every time
+        hidden = lambda: page.evaluate("getComputedStyle(document.querySelector('#card')).visibility==='hidden'")
+        top = page.evaluate("document.querySelector('#flag').getBoundingClientRect().top"); check('delays start minimized, as an icon at the top', hidden() and top < 60 and page.inner_text('#flag').strip() == '6', page.inner_text('#flag').strip())
+        page.click('#flag'); wait(900); check('tapping the icon opens the card', not hidden()); page.reload(); wait(1500); check('and it is minimized again next time', hidden())
+        page.click('#flag'); wait(400); page.click('#fold'); wait(400); check('the arrow minimizes it too', hidden())
+        # light or dark: whatever the phone is set to, until you choose
+        look = lambda: page.evaluate("""(()=>{const c=document.querySelector('#cv'),d=c.getContext('2d').getImageData(0,0,c.width,c.height).data;let s=0,n=0;for(let i=0;i<d.length;i+=4000){s+=d[i]+d[i+1]+d[i+2];n+=3}
+            return[s/n<110?'dark':'light',getComputedStyle(document.querySelector('#gear')).backgroundColor==='rgb(255, 255, 255)'?'light':'dark'].join()})()""")
+        def choose(v): page.click('#gear'); wait(300); page.click(f'[data-set="look:{v}"]'); page.click('#x'); wait(700)
+        seen = [look()]; page.emulate_media(color_scheme='dark'); wait(500); seen.append(look()); check('light or dark follows the phone', seen == ['light,light', 'dark,dark'], seen)
+        choose('light'); seen = [look()]; page.reload(); wait(1500); seen.append(look()); check('the switch can keep it light', seen == ['light,light'] * 2, seen)
+        page.emulate_media(color_scheme='light'); choose('dark'); seen = [look()]; page.reload(); wait(1500); seen.append(look()); check('or dark', seen == ['dark,dark'] * 2, seen)
+        choose('auto'); check('and hand it back to the phone', look() == 'light,light', look()); page.click('#flag'); wait(400)
         page.click('#gear'); text = page.inner_text('#in'); page.click('#x'); wait(300); check('settings only say it is not an MTA app', 'This is not an MTA app.' in text and 'personal' not in text)
         check('no location button, and location is never asked for', page.locator('#loc').count() == 0 and 'geolocation' not in page.content())
         check('no search box and no zoom note', page.locator('input').count() == 0 and 'ouble-tap' not in page.inner_text('body'))
@@ -174,7 +186,7 @@ def main():
         wait(8500); check('a second failed check hides them', mode() == ['off', 0], bar())
         net['mode'] = 'up'; later(150000); wait(5600); check('they come back by themselves', mode()[0] == 'live')
         net['mode'] = 'down'; ctx.set_offline(True); wait(700); check('losing the connection hides them at once', mode() == ['off', 0])
-        page.reload(); wait(1500); check('opens with no connection', page.title() == 'My subway map' and page.evaluate("subway.net('day').marks.length") > 400); wait(1500); check('streets work offline', on() == [True, 'ready'])
+        page.reload(); wait(1500); check('opens with no connection', page.title() == 'NYC Subway Map' and page.evaluate("subway.net('day').marks.length") > 400); wait(1500); check('streets work offline', on() == [True, 'ready'])
         reset(.15, x, y); touch('touchStart', (195, 422)); wait(50); touch('touchEnd'); wait(650); check('station details work offline', opened() and 'Trains' in page.inner_text('#in')); page.click('#x'); wait(400)
         net['mode'] = 'up'; ctx.set_offline(False)
         # The phone does not always announce that it is back online, so allow for the app's own retry.

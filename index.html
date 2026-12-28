@@ -3,21 +3,23 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>My subway map</title>
+<title>NYC Subway Map</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" href="icon-192.png">
-<meta name="apple-mobile-web-app-title" content="Subway">
+<meta name="apple-mobile-web-app-title" content="NYC Subway">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#141414">
+<script>try{const l=JSON.parse(localStorage.getItem('subway.v1')).look;if(l==='light'||l==='dark')document.documentElement.dataset.look=l}catch{}</script>
 <style>
 :root{color-scheme:light dark;
 --ink:light-dark(#141414,#f1f1ef);--mute:light-dark(#5c5c5a,#a8aaa9);--panel:light-dark(#fff,#1b1c1d);--rule:light-dark(#dededa,#3a3c3d);--soft:light-dark(#f0f0ec,#292b2c);
 --sign:#141414;--edge:light-dark(#141414,#4a4c4d);--bad:light-dark(#c8102e,#ff6a5e);--warn:light-dark(#9a5b00,#ffc940);--go:light-dark(#00713a,#4fcf8b);
 --sat:env(safe-area-inset-top,0px);--sab:env(safe-area-inset-bottom,0px);--sal:env(safe-area-inset-left,0px);--sar:env(safe-area-inset-right,0px)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+:root[data-look=light]{color-scheme:light}:root[data-look=dark]{color-scheme:dark}
 *,*::before,*::after{box-sizing:border-box}*{min-width:0;-webkit-tap-highlight-color:transparent}
 html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none;background:light-dark(#b9dfea,#0b2a35)}
 body{font:16px/1.4 "Helvetica Neue",Helvetica,Arial,sans-serif;color:var(--ink);-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-text-size-adjust:100%}
@@ -94,6 +96,7 @@ canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;outlin
 .opt{display:flex;align-items:center;gap:12px;width:100%;min-height:48px;border-top:1px solid var(--rule);text-align:start}
 .opt::before{content:"";flex:none;width:20px;height:20px;border-radius:10px;border:2px solid var(--mute)}
 .opt[aria-checked=true]::before{border:6px solid #2f7de1}
+.seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px;padding:3px;border-radius:10px;background:var(--soft);margin-bottom:6px}.seg button{min-height:44px;border-radius:8px;font-weight:600}.seg [aria-checked=true]{background:#2f7de1;color:#fff}
 .key2{display:grid;grid-template-columns:56px minmax(0,1fr);gap:8px 12px;align-items:center;font-size:15px;margin-bottom:8px}
 #toast{position:absolute;left:calc(var(--sal) + 12px);right:calc(var(--sar) + 12px);top:calc(var(--sat) + var(--under,64px));max-width:420px;background:var(--sign);color:#fff;border:1px solid var(--edge);border-radius:8px;padding:12px 14px;text-align:start;line-height:1.4}
 #toast b{display:block;font-size:17px;margin-bottom:2px}
@@ -118,9 +121,10 @@ const still=matchMedia('(prefers-reduced-motion:reduce)');
 const FRAMED=(()=>{try{return window.top!==window}catch{return true}})();
 const KEY='subway.v1';
 let saved={};try{saved=JSON.parse(localStorage.getItem(KEY))||{}}catch{}
-const opt={mine:Array.isArray(saved.mine)?saved.mine.filter(r=>R[r]):[],flip:!!saved.flip,per:['day','wknd','night'].includes(saved.per)?saved.per:'auto',stored:!!saved.stored,fold:!!saved.fold,streets:saved.v>1?!!saved.streets:true};   // streets are on until you switch them off (before v 2 they started off)
+const opt={mine:Array.isArray(saved.mine)?saved.mine.filter(r=>R[r]):[],flip:!!saved.flip,per:['day','wknd','night'].includes(saved.per)?saved.per:'auto',look:['light','dark'].includes(saved.look)?saved.look:'auto',stored:!!saved.stored,streets:saved.v>1?!!saved.streets:true,   // streets are on until you switch them off (before v 2 they started off)
+  fold:true};                                                            // the delay card starts minimized every time
 try{localStorage.removeItem(KEY+'.alerts')}catch{}
-let saveTimer;const save=()=>{clearTimeout(saveTimer);saveTimer=setTimeout(()=>{try{localStorage.setItem(KEY,JSON.stringify({...opt,v:2,at:{x:cam.x,y:cam.y,k:cam.k}}))}catch{}},400)};
+let saveTimer;const save=()=>{clearTimeout(saveTimer);saveTimer=setTimeout(()=>{try{localStorage.setItem(KEY,JSON.stringify({...opt,fold:undefined,v:2,at:{x:cam.x,y:cam.y,k:cam.k}}))}catch{}},400)};
 
 /* ---------- New York time and which map applies ---------- */
 const TZ='America/New_York',nyParts=new Intl.DateTimeFormat('en-US',{timeZone:TZ,weekday:'short',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',hour12:false});
@@ -169,7 +173,7 @@ function net(p){
 
 /* ---------- camera ---------- */
 const cv=$('#cv'),cx=cv.getContext('2d'),K0=.02,zoomOf=k=>Math.log2(k/K0);
-let W=0,H=0,DPR=1,dirty=true,anim=null,focus=null,sel=null,ring=null;
+let W=0,H=0,DPR=1,dirty=true,anim=null,focus=null,sel=null;
 const cam={x:0,y:0,k:.07};
 const sxy=(x,y)=>[(x-cam.x)*cam.k+W/2,(y-cam.y)*cam.k+H/2];
 const xs=M.groups.map(g=>g[0]),ys=M.groups.map(g=>g[1]),BOX=[Math.min(...xs),Math.min(...ys),Math.max(...xs),Math.max(...ys)],EDGE={l:50,r:20,t:24,b:36};   // every stop is inside BOX, and names and logos fit in EDGE
@@ -203,7 +207,8 @@ const PALETTE={
   dark:{water:'#0b2a35',outer:'#1d2021',land:'#282b2c',park:'#25402c',air:'#34383a',ink:'#f4f4f1',halo:'#1d2021',hood:'#8d918f',boro:'#a3a7a5',wtext:'#5f97ab',ground:'#25282a',kerb:'#16181a',road:['#6d5c35','#42474a'],thin:['#7d6a3f','#4e5456','#3a3f41','#3a3f41'],street:'#aab0ae'}};
 const LIFT={JZ:1};let C_=PALETTE.light;
 const sysDark=matchMedia('(prefers-color-scheme:dark)');
-function theme(){const t=document.documentElement.dataset.theme,d=t?t==='dark':sysDark.matches;C_=d?PALETTE.dark:PALETTE.light;C_.night=d;dirty=true}
+function theme(){                                                        // your choice in settings, or else whatever the phone is set to
+  const h=document.documentElement.dataset;if(opt.look==='auto')delete h.look;else h.look=opt.look;const t=h.look||h.theme,d=t?t==='dark':sysDark.matches;C_=d?PALETTE.dark:PALETTE.light;C_.night=d;dirty=true}
 sysDark.addEventListener('change',theme);new MutationObserver(theme).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
 const NIGHT={N:'#b0794a',L:'#99a2a8',S:'#99a2a8',B:'#2f86ee',K:'#8fae46',P:'#b457bb'};
 const colour=r=>C_.night&&NIGHT[R[r][1]]||R[r][0];
@@ -505,9 +510,8 @@ function draw(now){
     if(after){font='';const w=measure(l.ls[l.ls.length-1],l.f),x0=from(l.ls.length-1);let bx=(l.al==='l'?x0+w:l.al==='r'?x0:x0+w/2)+3;for(const t of l.bl)bx+=drawBullet(bx,y-l.fs*.62-l.bd/2,l.bd,t,edge)+1.5}
     else if(l.bl.length){font='';const al=cx.textAlign;y+=1;const per=perRow(l.bl.length);for(let i=0;i<l.bl.length;i+=per){const row=l.bl.slice(i,i+per),w=row.length*(l.bd+1.5)-1.5;let bx=al==='center'?tx-w/2:al==='right'?tx-w:x;for(const t of row)bx+=drawBullet(bx,y+1,l.bd,t,edge)+1.5;y+=l.bd+2}}}
   cx.globalAlpha=1;
-  // selected station, zoom ring
+  // selected station
   if(sel)for(const m of N.byGroup.get(sel)||[]){const s=spots.get(m)||spot(S,m,ox,oy);cx.beginPath();cx.moveTo(s[0],s[1]);cx.lineTo(s[2]+.01,s[3]);cx.strokeStyle='#2f7de1';cx.lineWidth=2*r+11;cx.globalAlpha=.35;cx.stroke();cx.globalAlpha=1;cx.lineWidth=2*r+5;cx.stroke();cx.strokeStyle='#fff';cx.lineWidth=2*r;cx.stroke()}
-  if(ring){cx.beginPath();cx.arc(ring.x,ring.y,ring.r,0,7);cx.strokeStyle='#fff';cx.lineWidth=5;cx.globalAlpha=.8;cx.stroke();cx.strokeStyle='#2f7de1';cx.lineWidth=2.5;cx.globalAlpha=1;cx.stroke()}
   lastFrame=now;return moving||more}
 function frame(now){
   if(anim){const t=clamp((now-anim.t0)/anim.ms);anim.step(t);if(!anim.free)keepIn();dirty=true;if(t>=1){const d=anim.done;anim=null;d&&d()}}
@@ -527,24 +531,24 @@ cv.addEventListener('pointerdown',e=>{
   try{cv.setPointerCapture(e.pointerId)}catch{}
   anim=null;const p=at(e);ps.set(e.pointerId,p);
   if(ps.size===1){
-    if(e.timeStamp-last.t<TAP&&Math.hypot(p.x-last.x,p.y-last.y)<NEAR){clearTimeout(tapTimer);mode='second';g={x:p.x,y:p.y,y0:p.y,k0:cam.k};ring={x:p.x,y:p.y,r:22};dirty=true}
+    if(e.timeStamp-last.t<TAP&&Math.hypot(p.x-last.x,p.y-last.y)<NEAR){clearTimeout(tapTimer);mode='second';g={x:p.x,y:p.y,y0:p.y,k0:cam.k}}
     else{mode='tap';g={x:p.x,y:p.y,trail:[]}}
-  }else if(ps.size===2){clearTimeout(tapTimer);ring=null;const[a,b]=[...ps.values()];mode='pinch';g={t:e.timeStamp,moved:false,d:Math.hypot(a.x-b.x,a.y-b.y)||1,k0:cam.k,mx:(a.x+b.x)/2,my:(a.y+b.y)/2,wx:((a.x+b.x)/2-W/2)/cam.k+cam.x,wy:((a.y+b.y)/2-H/2)/cam.k+cam.y}}
+  }else if(ps.size===2){clearTimeout(tapTimer);const[a,b]=[...ps.values()];mode='pinch';g={t:e.timeStamp,moved:false,d:Math.hypot(a.x-b.x,a.y-b.y)||1,k0:cam.k,mx:(a.x+b.x)/2,my:(a.y+b.y)/2,wx:((a.x+b.x)/2-W/2)/cam.k+cam.x,wy:((a.y+b.y)/2-H/2)/cam.k+cam.y}}
 });
 cv.addEventListener('pointermove',e=>{
   if(!ps.has(e.pointerId))return;const p=at(e),o=ps.get(e.pointerId);ps.set(e.pointerId,p);
   if(mode==='tap'&&Math.hypot(p.x-g.x,p.y-g.y)>7){mode='pan';o.x=p.x;o.y=p.y}
   if(mode==='pan'){cam.x-=(p.x-o.x)/cam.k;cam.y-=(p.y-o.y)/cam.k;keepIn();g.trail.push({t:e.timeStamp,x:p.x,y:p.y});if(g.trail.length>8)g.trail.shift();dirty=true}
   else if(mode==='second'&&Math.abs(p.y-g.y0)>5){mode='slide';g.y0=p.y}
-  if(mode==='slide'){const n=(p.y-g.y0)*(opt.flip?-1:1);zoomAt(g.x,g.y,g.k0*2**(n/PER2X));ring={x:g.x,y:g.y,r:clamp(22+n*.12,8,60)}}
+  if(mode==='slide')zoomAt(g.x,g.y,g.k0*2**((p.y-g.y0)*(opt.flip?-1:1)/PER2X));
   else if(mode==='pinch'&&ps.size===2){const[a,b]=[...ps.values()],d=Math.hypot(a.x-b.x,a.y-b.y)||1,mx=(a.x+b.x)/2,my=(a.y+b.y)/2;if(Math.abs(d-g.d)>8||Math.hypot(mx-g.mx,my-g.my)>8)g.moved=true;
     if(g.moved){cam.k=clamp(g.k0*d/g.d,kMin(),kMax());cam.x=g.wx-(mx-W/2)/cam.k;cam.y=g.wy-(my-H/2)/cam.k;keepIn();dirty=true}}
 });
 function lift(e){
   if(!ps.has(e.pointerId))return;const p=ps.get(e.pointerId);ps.delete(e.pointerId);
   if(mode==='tap'){last={t:e.timeStamp,x:p.x,y:p.y};mode='';if(e.type==='pointerup'){const q={...p};clearTimeout(tapTimer);tapTimer=setTimeout(()=>tapped(q.x,q.y),TAP-30)}}
-  else if(mode==='second'){last.t=-1e9;mode='';ring=null;const k=cam.k,x=g.x,y=g.y;animate(220,t=>zoomAt(x,y,k*2**(1-(1-t)**2)),save)}
-  else if(mode==='slide'){last.t=-1e9;mode='';ring=null;dirty=true;save()}
+  else if(mode==='second'){last.t=-1e9;mode='';const k=cam.k,x=g.x,y=g.y;animate(220,t=>zoomAt(x,y,k*2**(1-(1-t)**2)),save)}
+  else if(mode==='slide'){last.t=-1e9;mode='';dirty=true;save()}
   else if(mode==='pinch'){if(!g.moved&&e.timeStamp-g.t<TAP&&ps.size===1){const k=cam.k,x=g.mx,y=g.my;animate(220,t=>zoomAt(x,y,k*2**-(1-(1-t)**2)),save);mode='wait'}else if(ps.size===1){mode='pan';g={trail:[]}}save()}
   else if(mode==='pan'){mode='';const t=g.trail,a=t[0],b=t[t.length-1];if(a&&b&&b.t>a.t&&e.timeStamp-b.t<90&&!still.matches){let vx=(b.x-a.x)/(b.t-a.t),vy=(b.y-a.y)/(b.t-a.t);const v=Math.hypot(vx,vy);if(v>.12){const m=Math.min(1,3.2/v),x=cam.x,y=cam.y,d=330/cam.k;animate(900,q=>{const s=1-(1-q)**4;cam.x=x-vx*m*d*s;cam.y=y-vy*m*d*s},save)}}save()}
   if(!ps.size){dirty=true;if(mode==='wait')mode=''}}
@@ -670,9 +674,9 @@ function openBoard(){
       (none&&(status.mode==='live'||status.mode==='example')?'<h3>No delays or suspensions reported</h3>':'')+sec('Out of service','out')+sec('Partly out of service','part')+sec('Delays','delay')+sec('Service changes','change')+sec('Not running today','off')+sec('Notices','info'),again)};
   render();view=()=>render(true);dirty=true}
 function openSettings(what){
-  focus=null;sel=null;const o=(g,v,t,on)=>`<button type="button" class="opt" role="radio" aria-checked="${on}" data-set="${g}:${v}">${t}</button>`;
+  focus=null;sel=null;const o=(g,v,t,on,c='opt')=>`<button type="button" class="${c}" role="radio" aria-checked="${on}" data-set="${g}:${v}">${t}</button>`;
   const render=again=>show(what==='per'?'Which map':'Settings','',
-    (what==='per'?'':`<h3>One-finger zoom</h3><p class="mute">Double-tap and hold, then slide.</p><div role="radiogroup" aria-label="One-finger zoom">${o('flip',0,'Slide down to zoom in',!opt.flip)}${o('flip',1,'Slide up to zoom in',opt.flip)}</div><h3>Which map</h3>`)+
+    (what==='per'?'':`<h3>Light or dark</h3><div class="seg" role="radiogroup" aria-label="Light or dark">${[['auto','Automatic'],['light','Light'],['dark','Dark']].map(([v,t])=>o('look',v,t,opt.look===v,'')).join('')}</div><h3>One-finger zoom</h3><p class="mute">Double-tap and hold, then slide.</p><div role="radiogroup" aria-label="One-finger zoom">${o('flip',0,'Slide down to zoom in',!opt.flip)}${o('flip',1,'Slide up to zoom in',opt.flip)}</div><h3>Which map</h3>`)+
     `<div role="radiogroup" aria-label="Which map">${o('per','auto',`Automatic (now ${PER[autoPeriod()].toLowerCase()})`,opt.per==='auto')}${o('per','day','Weekday, 6 AM to 11 PM',opt.per==='day')}${o('per','wknd','Weekend, 6 AM to 11 PM',opt.per==='wknd')}${o('per','night','Late night, 11 PM to 6 AM',opt.per==='night')}</div>`+
     (what==='per'?'':`<h3>On the map</h3><div class="key2"><svg width="56" height="16" aria-hidden="true"><path d="M8 8h40" stroke="#141414" stroke-width="13" stroke-linecap="round"/><path d="M8 8h40" stroke="#fff" stroke-width="9" stroke-linecap="round"/></svg>Joined stations: free transfer</div>${offlineCopy?`<h3>Offline use</h3><p class="mute">${offlineCopy==='saved'?'The map is saved on this phone and opens with no connection. Alerts are hidden until you are back online.':'The map is not saved yet. Open the app again while you have a connection.'}</p>`:''}<p class="mute">Lines and stops from the ${esc(M.feed)}. Alerts from the MTA. Streets from NYC Open Data. This is not an MTA app.</p>`),again);
   render();view=()=>render(true);dirty=true}
@@ -680,7 +684,7 @@ $('#x').onclick=closeSheet;$('#bar').onclick=openBoard;$('#fold').onclick=()=>fo
 $('#in').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
   if(d.line)openLine(d.line);else if(d.fit)fit(d.fit);
   else if(d.mine){opt.mine=opt.mine.includes(d.mine)?opt.mine.filter(r=>r!==d.mine):[...opt.mine,d.mine];save();drawBar();view&&view()}
-  else if(d.set){const[g,v]=d.set.split(':');if(g==='flip')opt.flip=v==='1';else{opt.per=v;tick()}save();view&&view()}});
+  else if(d.set){const[g,v]=d.set.split(':');if(g==='flip')opt.flip=v==='1';else if(g==='look'){opt.look=v;theme()}else{opt.per=v;tick()}save();view&&view()}});
 {let y0=null,dy=0;const h=$('#hd');h.addEventListener('pointerdown',e=>{if(e.target.closest('button'))return;y0=e.clientY;dy=0;h.setPointerCapture(e.pointerId);sheet.style.transition='none'});
  h.addEventListener('pointermove',e=>{if(y0===null)return;dy=Math.max(0,e.clientY-y0);sheet.style.transform=`translateY(${dy}px)`});
  const end=()=>{if(y0===null)return;y0=null;sheet.style.transition='';if(dy>70)closeSheet();else sheet.style.transform=''};h.addEventListener('pointerup',end);h.addEventListener('pointercancel',end)}

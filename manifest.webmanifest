@@ -1,6 +1,6 @@
 {
-  "name": "My subway map",
-  "short_name": "Subway",
+  "name": "NYC Subway Map",
+  "short_name": "NYC Subway",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

@@ -1,16 +1,16 @@
 // Keeps a copy of the app on the phone so the map opens underground with no signal.
-// Alerts are never served from here: they always come fresh from the MTA.
+// Alerts are never served from here: they always come fresh from the relay.
 //
 // tools/stamp.py fills in NAME and the code after each file name, a fingerprint of what is in it.
 // When the app changes, the phone fetches the new version in the background, only the files that
 // changed, and index.html switches to it when all of them are here.
-const NAME = 'subway-map-4644d0504c';
+const NAME = 'subway-map-9532052718';
 const FILES = {
-  './': 'fd24b30ba9',
-  'index.html': 'fd24b30ba9',
+  './': '73db8dd578',
+  'index.html': '73db8dd578',
   'map-data.js': '4ca8281415',
   'streets.js': '3901393186',
-  'manifest.webmanifest': 'b24edd79eb',
+  'manifest.webmanifest': 'b49b86b0ca',
   'icon-180.png': '1182b0b2df',
   'icon-192.png': '8da23284b7',
   'icon-512.png': '5ab765d693',

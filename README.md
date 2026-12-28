@@ -1,4 +1,4 @@
-# NYC subway map
+# NYC Subway Map
 
 A New York City subway map for iPhone and Android that runs as a web app. It has one-finger zoom, live MTA line status and the streets above the trains, and it opens with no signal.
 
@@ -31,8 +31,9 @@ Open it once from the new icon while you're online, and wait for "Map saved on t
 - **Station names at every zoom:** all of them from the opening view inwards. Further out they shrink, and where there isn't room for every name the biggest stations go first. Line logos sit beside the names until you are well zoomed out.
 - **Streets:** streets and their names lie under the subway lines, in Manhattan, the Bronx, Brooklyn and Queens. The layers button at the top hides them.
 - **Zoom with one finger:** double-tap and hold, then slide down to zoom in or up to zoom out. Settings can flip the direction. Pinch, double-tap and two-finger tap work too.
-- **Delays:** reads the MTA's alerts every minute while the app is open. The icon at the top left counts the lines with delays or suspensions. Tap it to open the card or fold it away.
+- **Delays:** reads the MTA's alerts every minute while the app is open. The icon at the top left counts the lines with delays or suspensions. Tap it to see which ones.
 - **Weekday, weekend and late night maps:** switches by New York time, or by hand.
+- **Light or dark:** follows the phone, or pick one in Settings.
 - **Offline:** the map, streets and station details work with no connection. Alerts are hidden until there is one.
 
 There are no accounts, no ads and no tracking. Your lines and settings stay on your phone.
