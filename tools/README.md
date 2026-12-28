@@ -25,6 +25,8 @@ python3 tools/test_app.py
 
 It tries every zoom gesture, how far out the map goes on a phone and a computer, station names and logos at every zoom, streets, the delay card, alerts coming and going, opening with no connection, and an update reaching a phone that already has the app.
 
+The alerts relay has its own test: `node relay/test_relay.mjs`.
+
 ## Other files
 
 - `stamp.py`: updates the fingerprints in `sw.js` when an app file has changed. Without it, phones keep the version they have.

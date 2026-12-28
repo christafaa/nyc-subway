@@ -4,10 +4,10 @@
 // tools/stamp.py fills in NAME and the code after each file name, a fingerprint of what is in it.
 // When the app changes, the phone fetches the new version in the background, only the files that
 // changed, and index.html switches to it when all of them are here.
-const NAME = 'subway-map-6e67262fe5';
+const NAME = 'subway-map-4644d0504c';
 const FILES = {
-  './': 'c38d91a1ec',
-  'index.html': 'c38d91a1ec',
+  './': 'fd24b30ba9',
+  'index.html': 'fd24b30ba9',
   'map-data.js': '4ca8281415',
   'streets.js': '3901393186',
   'manifest.webmanifest': 'b24edd79eb',

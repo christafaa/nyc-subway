@@ -6,7 +6,7 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 
 REPO = Path(__file__).resolve().parent.parent
-FEED = '**/api-endpoint.mta.info/**'
+FEED = '**/alerts.json'
 failed = []
 
 def check(name, passed, detail=''):

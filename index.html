@@ -562,8 +562,8 @@ function tapped(x,y){
   if(line)return openLine(line[1],false);
   closeSheet()}
 
-/* ---------- alerts ---------- */
-const FEED='https://api-endpoint.mta.info/Dataservice/mtagtfsfeeds/camsys%2Fsubway-alerts.json',EVERY=60000,OFFLINE_EVERY=5000;
+/* ---------- alerts: the MTA's own, by way of the relay in relay/ ---------- */
+const FEED='https://nyc-subway-alerts.christafaa.workers.dev/alerts.json',EVERY=60000,OFFLINE_EVERY=5000;
 const status={list:[],line:new Map(),at:0,mode:'wait',seen:null};        // mode: wait, live, example, off (no connection, alerts hidden)
 const kind=t=>/no scheduled service/i.test(t)?'off':/part\w*\W+suspend/i.test(t)?'part':/suspend/i.test(t)?'out':/delay|slow speed|cancel/i.test(t)?'delay':/station notice|special notice|information|boarding change|extra|transfer|schedule$/i.test(t)?'info':'change';
 const RANK={out:5,part:4,delay:3,change:2,off:1,info:0},SERIOUS=new Set(['out','part','delay']);
