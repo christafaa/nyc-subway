@@ -23,7 +23,7 @@ pip install playwright   # also needs Google Chrome and Node
 python3 tools/test_app.py
 ```
 
-It tries every zoom gesture, how far out the map goes on a phone and a computer, station names and logos at every zoom, lines running side by side with every station on its spot, streets, the delay card, light and dark, alerts coming and going, opening with no connection, and an update reaching a phone that already has the app.
+It tries every zoom gesture, how far out the map goes on a phone and a computer, station names and logos at every zoom, lines running side by side with every station on its spot, streets, the delay card, light and dark, alerts coming and going, opening with no connection, the map filling the whole screen when opened from an iPhone's Home Screen, and an update reaching a phone that already has the app.
 
 The alerts relay has its own test: `node relay/test_relay.mjs`.
 

@@ -12,7 +12,8 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#141414">
-<script>try{const l=JSON.parse(localStorage.getItem('subway.v1')).look;if(l==='light'||l==='dark')document.documentElement.dataset.look=l}catch{}</script>
+<script>{const h=document.documentElement;try{const l=JSON.parse(localStorage.getItem('subway.v1')).look;if(l==='light'||l==='dark')h.dataset.look=l}catch{}
+if(navigator.standalone){h.dataset.home='';if(screen.width<500)h.style.setProperty('--tall',screen.height+'px')}}</script>
 <style>
 :root{color-scheme:light dark;
 --ink:light-dark(#141414,#f1f1ef);--mute:light-dark(#5c5c5a,#a8aaa9);--panel:light-dark(#fff,#1b1c1d);--rule:light-dark(#dededa,#3a3c3d);--soft:light-dark(#f0f0ec,#292b2c);
@@ -22,6 +23,9 @@
 :root[data-look=light]{color-scheme:light}:root[data-look=dark]{color-scheme:dark}
 *,*::before,*::after{box-sizing:border-box}*{min-width:0;-webkit-tap-highlight-color:transparent}
 html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none;background:light-dark(#b9dfea,#0b2a35)}
+#app{position:absolute;inset:0;overflow:hidden}
+/* iOS 26 makes the page of a Home Screen app one status bar too short, with a blank strip under it (WebKit bug 301108), unless the page itself is as tall as the screen */
+:root[data-home]{height:auto;min-height:min(var(--tall,100lvh),calc(100% + var(--sat)));overflow:visible}:root[data-home] body{height:auto;overflow:visible}:root[data-home] #app{position:fixed}
 body{font:16px/1.4 "Helvetica Neue",Helvetica,Arial,sans-serif;color:var(--ink);-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-text-size-adjust:100%}
 button,input{font:inherit;color:inherit}button{border:0;background:none;padding:0;cursor:pointer;touch-action:manipulation}
 :focus-visible{outline:3px solid #2f7de1;outline-offset:2px}
@@ -34,6 +38,7 @@ canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;outlin
 </style>
 </head>
 <body>
+<div id="app">
 <canvas id="cv" tabindex="0" role="application" aria-label="Subway map. Drag to move. Use plus and minus to zoom. The line status button lists every line."></canvas>
 
 <style>
@@ -105,6 +110,7 @@ canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;outlin
 </style>
 <section id="sheet" class="off" role="dialog" aria-labelledby="ti"><header id="hd"><h2 id="ti"></h2><div id="sub"></div><button id="x" type="button" aria-label="Close"><svg width="20" height="20" viewBox="0 0 20 20" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="m4 4 12 12M16 4 4 16"/></svg></button></header><div id="in"></div></section>
 <button id="toast" type="button" hidden></button>
+</div>
 
 <script src="map-data.js"></script>
 <script>
@@ -124,7 +130,7 @@ let saved={};try{saved=JSON.parse(localStorage.getItem(KEY))||{}}catch{}
 const opt={mine:Array.isArray(saved.mine)?saved.mine.filter(r=>R[r]):[],flip:!!saved.flip,per:['day','wknd','night'].includes(saved.per)?saved.per:'auto',look:['light','dark'].includes(saved.look)?saved.look:'auto',stored:!!saved.stored,streets:saved.v>1?!!saved.streets:true,   // streets are on until you switch them off (before v 2 they started off)
   fold:true};                                                            // the delay card starts minimized every time
 try{localStorage.removeItem(KEY+'.alerts')}catch{}
-let saveTimer;const save=()=>{clearTimeout(saveTimer);saveTimer=setTimeout(()=>{try{localStorage.setItem(KEY,JSON.stringify({...opt,fold:undefined,v:2,at:{x:cam.x,y:cam.y,k:cam.k}}))}catch{}},400)};
+let saveTimer;const save=()=>{clearTimeout(saveTimer);saveTimer=setTimeout(()=>{try{localStorage.setItem(KEY,JSON.stringify({...opt,fold:undefined,v:2,at:{x:cam.x,y:cam.y,k:cam.k,w:W,h:H}}))}catch{}},400)};
 
 /* ---------- New York time and which map applies ---------- */
 const TZ='America/New_York',nyParts=new Intl.DateTimeFormat('en-US',{timeZone:TZ,weekday:'short',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',hour12:false});
@@ -166,7 +172,7 @@ function split(nd,stops){                                                // wher
   nd.name=new Map();nd.like=new Map();
   for(const g of new Set(stem.c.r.map(r=>R[r][1]))){const to=limbs.flatMap(q=>order(q.c,away(q)).filter(m=>R[q.c.r[m]][1]===g).map(m=>[q,m])),names=to.map(([q,m])=>q.c.r[m]),from=L.filter(i=>names.includes(stem.c.r[i]));
     to.forEach(([q,m],n)=>{const i=stem.c.r.indexOf(q.c.r[m]);nd.name.set(q.c.id*128+q.e*64+m,i);nd.like.set(q.c.id*128+q.e*64+m,from.length===to.length?from[n]:i)})}}
-const nets={};
+const nets={},BUSY=/Penn Station/;                                     // counts for more than its number of lines
 function net(p){
   if(nets[p])return nets[p];
   const src=M.periods[p],nodes=new Map();
@@ -184,12 +190,12 @@ function net(p){
   const byGroup=new Map();for(const m of marks){m.at=m.r.map(r=>m.c.r.indexOf(r));if(!byGroup.has(m.g))byGroup.set(m.g,[]);byGroup.get(m.g).push(m)}
   // one label per name in a station group
   const labels=[];for(const[g,ms]of byGroup){const by=new Map();for(const m of ms){const t=m.names.map(n=>M.names[n]).join(' / ');if(!by.has(t))by.set(t,[]);by.get(t).push(m)}
-    for(const[t,l]of by){const rs=RID.filter(r=>l.some(m=>m.r.includes(r)));l.sort((a,b)=>b.r.length-a.r.length);labels.push({key:g+t,g,text:t,ms:l,r:rs,end:l.some(m=>m.term.length),score:rs.length*2+(ms.length-1)*3+new Set(rs.map(r=>R[r][1])).size*2+(l.some(m=>m.term.length)?4:0)})}}
-  labels.sort((a,b)=>b.score-a.score);
+    for(const[t,l]of by){const rs=RID.filter(r=>l.some(m=>m.r.includes(r)));l.sort((a,b)=>b.r.length-a.r.length);labels.push({key:g+t,g,text:t,ms:l,r:rs,end:l.some(m=>m.term.length),score:rs.length*2+(ms.length-1)*3+new Set(rs.map(r=>R[r][1])).size*2+(l.some(m=>m.term.length)?4:0)+(BUSY.test(t)?6:0)})}}
+  const meet=new Map([...byGroup].map(([g,ms])=>[g,new Set(ms.flatMap(m=>m.r)).size]));labels.sort((a,b)=>b.score-a.score||meet.get(b.g)-meet.get(a.g));   // on a tie, the station where more lines meet
   // how far each station is from any that matters more. Zoomed out, only stations well apart from those are named, so the big ones and the ends of lines come first
-  const at=labels.map(l=>{const m=l.ms[0];return[m.c.x[m.v],m.c.y[m.v]]}),worth=labels.map(l=>l.score+(l.end?3:0)),left=labels.map((l,i)=>(l.apart=1e9,i));
+  const at=labels.map(l=>{const m=l.ms[0];return[m.c.x[m.v],m.c.y[m.v]]}),worth=labels.map(l=>l.score+l.r.length*.01+(l.end&&!labels.some(m=>m.g===l.g&&m.r.length>l.r.length)?3:0)),left=labels.map((l,i)=>(l.apart=1e9,i));
   while(left.length){let b=0;for(let q=1;q<left.length;q++){const d=worth[left[q]]-worth[left[b]];if(d>0||!d&&labels[left[q]].apart>labels[left[b]].apart)b=q}
-    const[i]=left.splice(b,1);for(const j of left)labels[j].apart=Math.min(labels[j].apart,Math.hypot(at[i][0]-at[j][0],at[i][1]-at[j][1]))}
+    const[i]=left.splice(b,1);for(const j of left){const d=Math.hypot(at[i][0]-at[j][0],at[i][1]-at[j][1]);labels[j].apart=Math.min(labels[j].apart,d<500&&labels[i].text===labels[j].text?d*.6:d)}}   // the same name again right next to it waits longer
   for(const l of labels)if(l.score<8)l.apart*=.65;                        // small stops wait a little longer
   const running=new Set(C.flatMap(c=>c.r));
   return nets[p]={p,C,marks,byGroup,labels,running,layouts:new Map()}}
@@ -408,12 +414,13 @@ const FONT='"Helvetica Neue",Helvetica,Arial,sans-serif',mc=document.createEleme
 const measure=(t,f)=>{const k=f+t;let w=wide.get(k);if(w===undefined){mc.font=f;w=mc.measureText(t).width;wide.set(k,w)}return w};
 function wrap(t,f,max){
   if(measure(t,f)<=max)return[t];let best=null;
-  for(let i=1;i<t.length;i++){if(t[i]!==' '&&t[i]!=='-'&&t[i]!=='/')continue;const a=t.slice(0,t[i]===' '?i:i+1),b=t.slice(i+1).trim();if(!b)continue;const w=Math.max(measure(a,f),measure(b,f));if(!best||w<best[0])best=[w,a.trim(),b]}
+  for(let i=1;i<t.length;i++){if(t[i]!==' '&&t[i]!=='-'&&t[i]!=='/')continue;const a=t.slice(0,t[i]===' '?i:i+1),b=t.slice(i+1).trim();if(!b)continue;const w=Math.max(measure(a,f),measure(b,f))*(t[i]===' '?1.2:1);if(!best||w<best[0])best=[w,a.trim(),b]}
   return best?[best[1],best[2]]:[t]}
 const STEP=6,LOW=-9,HIGH=37;
 const between=(l,z)=>{if(z<=l[0][0])return l[0][1];for(let i=1;i<l.length;i++)if(z<l[i][0]){const[a,b]=l[i-1],[c,d]=l[i];return lerp(b,d,(z-a)/(c-a))}return l[l.length-1][1]};
 const sizeAt=z=>between([[1.2,9.8],[1.5,10.2],[2,11.2],[2.6,12],[3.4,13],[5,15]],z);                  // text size for a zoom
-const apartAt=z=>between([[-.8,28],[.4,36],[1,28],[1.5,14],[1.75,0]],z);                              // how many pixels a named station keeps from any that matters more
+const apartAt=z=>between([[-.8,28],[.4,36],[1,28],[1.5,19],[1.75,14.5],[2.3,12],[2.7,8],[2.8,0]],z);   // how many pixels a named station keeps from any that matters more
+const CALM=[8,16];                                                       // in these zoom steps there isn't room for every name: small stations only get one where it fits neatly beside the dot, and once it's there it stays as you zoom in
 const HUB=12,weight=L=>L.score>=HUB?700:500,NONE=[];
 function shape(L){                                                       // a name on one line or two, measured once at 1px
   if(L.kinds)return L.kinds;const f=`${weight(L)} 100px ${FONT}`;L.kinds=[{ls:[L.text],w:measure(L.text,f)/100}];
@@ -458,9 +465,10 @@ function layout(N,step,fr){
     if(best.e>most)return false;put({x:best.x-1,y:best.y-1,w:w+2,h:d+2});ends.push({m,t,d,w,dx:best.x-px,dy:best.y-py});return true};
   for(const m of N.marks){const t=fr?m.term.filter(q=>q===fr):m.term;if(t.length&&!tip(m,t,fr?99:1.7))late.push([m,t])}
   // station names. Each is tried at a few sizes and places; big, clear of lines and close to its stop is best
+  const calm=!fr&&step>=CALM[0]&&step<=CALM[1],near=d=>{for(let q=step+d;q>=LOW&&q<=HIGH;q+=d){const l=N.layouts.get(keyOf(q,fr));if(l)return l.slots}},[wider,closer]=calm?[near(-1),near(1)]:[];   // the names at the nearest zooms worked out so far
   const F0=fr&&z<1.2?9:sizeAt(z),rows=z>=.95,bd=z<2.4?Math.round(lerp(7.5,13,clamp((z-.95)/1.45))*2)/2:z<3.4?13:15,cap=fr?[.7,.5]:z<.3?[.3,.2]:z<1.3?[.4,.28]:z<2.3?[.6,.42]:z<3.1?[.8,.6]:[1,1],pad=z<1?.8:2,out=new Map(),was=([1,-1,2,-2].map(d=>N.layouts.get(keyOf(step+d,fr))).find(Boolean)||{}).slots;   // names keep the side they had at the next zoom if they can
   const fontOf=(L,mul)=>{const fs=Math.max(4.8,Math.round(F0*mul*(L.score>=HUB?1.06:1)*4)/4);return[fs,`${weight(L)} ${fs}px ${FONT}`]};
-  const shrink=fr?[1,.85,.7]:z<1.3?[1,.9,.8]:[1,.9,.8,.7],tiers=[];for(const mul of shrink)for(const b of rows?[1,2,0]:[0])tiers.push([(1-mul)*7+(rows?[2.2,z<2.35?.3:0,z<2.35?0:.9][b]:0),mul,b]);tiers.sort((a,b)=>a[0]-b[0]);   // b: 0 no logos, 1 logos under the name, 2 logos after it
+  const shrink=fr?[1,.85,.7]:calm||z<1.3?[1,.9,.8]:[1,.9,.8,.7],tiers=[];for(const mul of shrink)for(const b of rows?[1,2,0]:[0])tiers.push([(1-mul)*7+(rows?[2.2,z<2.35?calm?.7:.3:0,z<2.35?0:.9][b]:0),mul,b]);tiers.sort((a,b)=>a[0]-b[0]);   // b: 0 no logos, 1 logos under the name, 2 logos after it
   const grown=(ls,f,w,h,bl,b)=>{const n=bl.length,row=perRow(n)*(bd+1.5)-1.5;return!n?[w,h]:b>1?[Math.max(w,measure(ls[ls.length-1],f)+3+row),h+Math.max(0,bd-h/ls.length)]:[Math.max(w,row),h+(n>6?2:1)*(bd+2)+1]};   // size of a name with its logos
   const stay=1.3,spots=(L,[base,mul,b])=>{                                          // places to try at one size, most natural first
     const o=[],[fs,f]=fontOf(L,mul),bl=b?L.r:NONE,g=Math.min(4,1.4+fs*.2),lh=fs*1.1,old=was&&was.get(L.key);if(b>1&&bl.length>4)return o;
@@ -471,7 +479,7 @@ function layout(N,step,fr){
           add(xb+g+q,my-nl/2,'l',far+(flat?1.2:0),0);add(xa-g-q-w,my-nl/2,'r',far+(flat?1.3:.1),1);add(mx-w/2,yb+g*.6+q,'c',far+(flat?.1:1.3),2);add(mx-w/2,ya-g*.6-q-h,'c',far+(flat?0:1.2),3);
           add(xb+g*.7+q,ya-h+fs*.45-q*.6,'l',far+.5,4);add(xb+g*.7+q,yb-fs*.45+q*.6,'l',far+.45,5);add(xa-g*.7-q-w,ya-h+fs*.45-q*.6,'r',far+.6,6);add(xa-g*.7-q-w,yb-fs*.45+q*.6,'r',far+.55,7)}}}
     return o.sort((a,b)=>a.pen-b.pen)};
-  const judge=c=>{if(c.e<0){c.q=over(c.x+.5,c.y+.5,c.w-1,c.h-1);c.e=c.q>cap[c.L.score>=HUB?0:1]||crowd(c.x,c.y,c.w,c.nl,c.L.own,gap(c.x,c.y,c.w,c.nl,c.s)+c.fs*.2)?99:c.q*9+c.pen}return c.e<99};
+  const judge=c=>{if(c.e<0){c.q=over(c.x+.5,c.y+.5,c.w-1,c.h-1);c.e=c.q>cap[c.L.score>=HUB?0:1]||crowd(c.x,c.y,c.w,c.nl,c.L.own,gap(c.x,c.y,c.w,c.nl,c.s)+c.fs*.2)||c.b===1&&crowd(c.x,c.y,c.w,c.h,c.L.own,0)>1?99:c.q*9+c.pen}return c.e<99};
   const way=c=>{                                                           // the line from a stop to its name, and whether nothing is in between
     const[,xa,xb,ya,yb]=c.s,sx=(xa+xb)/2,sy=(ya+yb)/2,lx=clamp(sx,c.x,c.x+c.w),ly=clamp(sy,c.y+c.fs*.3,c.y+c.nl-c.fs*.2);return[lx-sx,ly-sy,![.35,.6,.85].some(t=>hits(lerp(sx,lx,t)-.5,lerp(sy,ly,t)-.5,1,1,.5,2).some(b=>b!==c.box))]};
   const lost=c=>c.set>2&&!way(c)[2];                                       // set well off from its stop, with something between the two
@@ -499,33 +507,40 @@ function layout(N,step,fr){
       for(const{ls,w:w1}of shape(L)){const w=w1*fs,h=ls.length*lh;for(let n=0;n<L.ms.length&&n<4;n++){const m=L.ms[n];if(!on(m))continue;const s=box(m),sx=(s[1]+s[2])/2,sy=(s[3]+s[4])/2,v=m.c.lod[0],nx=v.nx[m.v],ny=v.ny[m.v];
         for(let q=8;q<=reach;q+=3){const e1=2+(1-mul)*7+q*.11+(n?.3:0);if(e1>=(best?best.e:limit))break;
           for(let c=0;c<24;c++){const[ca,sa]=COMPASS[c];const e0=e1+1.4*(1-Math.abs(ca*nx+sa*ny))+(old<0&&old!==-1-c?stay:0);if(e0>=(best?best.e:limit))continue;
-            const lx=sx+ca*q,ly=sy+sa*q,x=ca>.3?lx+1:ca<-.3?lx-w-1:lx-w/2,y=sa>.8?ly:sa<-.8?ly-h:ly-h/2,u=over(x,y,w,h);if(u>cap[0])continue;let e=e0+u*9,along=0;if(e>=(best?best.e:limit)||clash(x,y,w,h,pad)||crowd(x,y,w,h,NONE,0)>1)continue;
+            const lx=sx+ca*q,ly=sy+sa*q,x=ca>.3?lx+1:ca<-.3?lx-w-1:lx-w/2,y=sa>.8?ly:sa<-.8?ly-h:ly-h/2,u=over(x,y,w,h);if(u>cap[0])continue;let e=e0+u*9+(calm&&crowd(x,y,w,h,L.own,9)?3:0),along=0;if(e>=(best?best.e:limit)||clash(x,y,w,h,pad)||crowd(x,y,w,h,NONE,0)>1)continue;
             const lim=best?best.e:limit;for(let t=.15;t<.98&&e<lim;t+=.12){const tx=lerp(sx,lx,t),ty=lerp(sy,ly,t);if(clash(tx-.5,ty-.5,1,1,.5))e+=9;else{if(passes(tx,ty,L.own))e+=3;if(over(tx,ty,.1,.1)>0)along++}}
             if(along>4)e+=5;for(const g of threads)if(cross([sx,sy],[lx,ly],g[0],g[1]))e+=4;if(e>=(best?best.e:limit)||meets({s,x,y,w,h,lead:[lx-sx,ly-sy]}))continue;
             best={L,m,s,x,y,w,h,bare:w,nl:h,al:ca>.3?'l':ca<-.3?'r':'c',ls,f,fs,lh,bl:NONE,b:0,q:u,e,slot:-1-c,lead:[lx-sx,ly-sy],ends:[[sx,sy],[lx,ly]]}}}}}}
     if(best){place(best);tie(best)}return best};
-  const todo=N.labels.filter(L=>fr?L.r.includes(fr):L.apart*k>=apartAt(z)),hubs=z<1.3&&!fr?todo.filter(L=>L.score>=HUB):NONE;let left=[];for(const L of todo)L.own??=L.ms.map(m=>m.i);
+  const room=(L,q=step)=>L.apart*K0*2**(q/STEP)/apartAt(q/STEP),stays=L=>calm&&(room(L,CALM[0]-1)>=1||!!wider&&wider.has(L.key));   // room: 1 or more means far enough from anything bigger. stays: it had its name before you zoomed in to here
+  const todo=N.labels.filter(L=>fr?L.r.includes(fr):calm?stays(L)||room(L)>=(L.score<HUB?.4:1)&&(!closer||closer.has(L.key)):room(L)>=1),hubs=!fr&&(calm||z<1.3)?todo.filter(L=>L.score>=HUB):NONE;let left=[];
+  for(const L of todo)L.own=L.ms.map(m=>m.i);
+  if(calm)for(const L of N.labels)if(!todo.includes(L)||L.score<HUB&&room(L)<1){const main=todo.find(o=>o.g===L.g&&o!==L);if(main)main.own.push(...L.ms.map(m=>m.i))}   // a station whose own name has to wait goes by the main name of its complex
   for(const L of hubs){const c=seek(L);if(c&&c.e<6)place(c);else if(!tether(L)&&!tether(L,1.25,17))left.push(L)}   // zoomed out, the big stations choose first
   const free=(x,y,w,h,m)=>!clash(x,y,w,h,1)&&over(x,y,w,h)<=m&&!crowd(x,y,w,h,NONE,0);
   const boro=[],towns=()=>{if(z<1.5&&!fr)for(const[t,wx,wy]of M.boroughs){const f=`600 ${z<.6?14:16}px ${FONT}`,w=measure(t,f);for(let i=0;i<60;i++){const a=i*2.4,q=5*Math.sqrt(i),x=wx*k+Math.cos(a)*q-w/2,y=wy*k+Math.sin(a)*q-9;if(free(x-2,y,w+4,18,0)){boro.push([t,(x+w/2)/k,(y+9)/k,f]);put({x:x-2,y,w:w+4,h:18});break}}}};if(z<1.3)towns();                                    // the boroughs come before the smaller stations when zoomed out
-  for(const L of todo){if(hubs.includes(L))continue;const c=seek(L);if(c)place(c);else left.push(L)}
+  const signs=()=>{for(const c of out.values())if(!c.bl.length)for(const b of c.L.r.length>4?[1]:[2,1])if(dress(c,b))break};
+  if(!calm)for(const L of todo){if(hubs.includes(L))continue;const c=seek(L);if(c)place(c);else left.push(L)}
+  else{
+    signs();const air=between([[1.3,5],[2.7,1]],z),most=between([[1.3,2.2],[2.2,3],[2.7,6]],z),neat=c=>c.e<=(room(c.L)>=1?most:1)&&!hits(c.x-air,c.y-air,c.w+2*air,c.h+2*air,0,24).some(b=>b.c);   // the big stations get their logos, then the small ones whatever room that leaves
+    for(const now of[true,false])for(const L of todo)if(L.score<HUB&&stays(L)===now){const c=seek(L);if(c&&(now||neat(c)))place(c);else if(now)left.push(L)}}
   for(let pass=0;pass<2;pass++)left=left.filter(L=>!settle(L,2));
   left=left.filter(L=>!tether(L));
   if(rows)left=left.filter(L=>{                                            // still stuck: take the logos off the names around it and try again
     for(const m of L.ms){if(!on(m))continue;const s=box(m);for(const c of out.values())if(c.bl.length&&gap(c.x,c.y,c.w,c.h,s)<34)dress(c,0)}
     L.at='';const c=seek(L);if(c)place(c);return!c&&!tether(L)});
-  const all=fr||z>=1.95;left=left.filter(L=>!all&&L.score<HUB&&!(was&&was.has(L.key))||!tether(L,all||z>=1.3?1.6:1.25,17));if(all)for(const far of[2.8,5])left=left.filter(L=>!tether(L,far,60));   // up close every station gets its name, however long the line to it. Further out the small ones wait, unless they were there a moment ago
+  const all=fr||z>=1.95&&!calm;left=left.filter(L=>!all&&L.score<HUB&&!(was&&was.has(L.key))||!tether(L,all||z>=1.3?1.6:1.25,17));if(all)for(const far of[2.8,5])left=left.filter(L=>!tether(L,far,60));   // up close every station gets its name, however long the line to it. Further out the small ones wait, unless they were there a moment ago
   for(const c of[...out.values()])if(c.lead&&c.e>5){                              // now that all are down, see whether any of those can come closer
     const mark=log.length;untie(c);lift(c);const n=seek(c.L);if(n&&n.e<c.e+1){place(n);continue}const t=tether(c.L);if(!t||t.e>c.e+.01){if(t)untie(t);back(mark);tie(c)}}
   for(const[m,t]of late)tip(m,t,fr?99:4.4);
   for(const c of out.values())if(!c.lead){const far=gap(c.x,c.y,c.w,c.nl,[0,...c.o4]);if(far>c.fs*.8&&far>4.5){const[x,y,free]=way(c);if(free)c.lead=[x,y]}}
-  if(rows)for(const c of out.values())if(!c.bl.length)for(const b of c.L.r.length>4?[1]:[2,1])if(dress(c,b))break;   // names that came down without logos get them if there is room after all
+  if(rows)signs();                                                         // names that came down without logos get them if there is room after all
   const names=[...out.values()].map(c=>({key:c.L.key,k0:c.slot<0?k:0,m:c.m,ls:c.ls,f:c.f,fs:c.fs,lh:c.lh,bl:c.bl,b:c.b,bd,w:c.w,h:c.h,al:c.al,q:c.q,lead:c.lead,dx:c.x-(c.s[1]+c.s[2])/2,dy:c.y-(c.s[3]+c.s[4])/2,g:c.L.g}));
   for(const L of todo){L.at='';L.try=null}
   // water and neighbourhoods, and the boroughs up close, go wherever there is still room
   if(z>=1.3)towns();
   const sea=[];if(z>.4)for(const[t,wx,wy]of M.water){const f=`italic 500 13px ${FONT}`,w=measure(t,f);if(!free(wx*k-w/2,wy*k-8,w,16,.12))continue;put({x:wx*k-w/2,y:wy*k-8,w,h:16});sea.push([t,wx,wy,f])}
-  const hoods=[];if(z>1.1&&z<4.6)for(const[t,wx,wy]of M.hoods){const f=`500 ${z<2.4?12:14}px ${FONT}`,w=measure(t,f),x=wx*k-w/2,y=wy*k-8;if(!free(x-3,y,w+6,16,.05))continue;put({x:x-2,y,w:w+4,h:16});hoods.push([t,wx,wy,f])}
+  const hoods=[];if(z>1.1&&z<4.6)for(const[t,wx,wy]of M.hoods){const f=`500 ${z<2.4?12:14}px ${FONT}`,w=measure(t,f),x=wx*k-w/2,y=wy*k-8;if(!free(x-3,y,w+6,16,.05)||[...out.values()].some(c=>c.L.text===t&&Math.hypot(c.x+c.w/2-wx*k,c.y-wy*k)<90))continue;put({x:x-2,y,w:w+4,h:16});hoods.push([t,wx,wy,f])}   // unless a station of the same name is right there
   const res={step,edge,k,slots:new Map([...out].map(([key,c])=>[key,c.slot])),ends,labels:names,hoods,sea,boro,z,missing:left.map(L=>L.text)};N.layouts.set(key,res);if(N.layouts.size>120)N.layouts.delete(N.layouts.keys().next().value);return res}
 const stepOf=z=>clamp(Math.floor(z*STEP+1e-6),LOW,HIGH);
 let warmTimer;function warm(){                                           // work out names for the other zoom steps while the map is idle
@@ -788,9 +803,9 @@ if(!FRAMED&&'serviceWorker'in navigator&&window.isSecureContext){
   if(view)view()}).catch(()=>{offlineCopy='missing'});}
 
 /* ---------- start ---------- */
-theme();new ResizeObserver(()=>{const w=W,h=H;resize();if(w!==W||h!==H){drawBar();reach();keepIn();warm()}}).observe(document.body);resize();
+theme();new ResizeObserver(()=>{const w=W,h=H;resize();if(w!==W||h!==H){if(w===W&&h)cam.y+=(H-h)/2/cam.k;drawBar();reach();keepIn();warm()}}).observe($('#app'));resize();   // if only the height changes, the map stays put and shows more or less at the bottom
 shownPer=period();$('#per').textContent=PER[shownPer];drawBar();
-{const v=saved.at,ok=v&&isFinite(v.x)&&isFinite(v.y)&&isFinite(v.k);if(ok)Object.assign(cam,{x:v.x,y:v.y,k:v.k});else{const r=room();cam.k=clamp(W/6000,.058,.11);cam.x=-500+(r.r-r.l)/2/cam.k;cam.y=700+(r.b-r.t)/2/cam.k}if(W){reach();keepIn()}}   // first open: Manhattan and downtown Brooklyn
+{const v=saved.at,ok=v&&isFinite(v.x)&&isFinite(v.y)&&isFinite(v.k);if(ok)Object.assign(cam,{x:v.x,y:v.y+(v.w===W&&Math.abs(H-v.h)<120?(H-v.h)/2/v.k:0),k:v.k});else{const r=room();cam.k=clamp(W/6000,.058,.11);cam.x=-500+(r.r-r.l)/2/cam.k;cam.y=700+(r.b-r.t)/2/cam.k}if(W){reach();keepIn()}}   // first open: Manhattan and downtown Brooklyn
 showStreets(opt.streets);requestAnimationFrame(frame);poll();warm();
 window.subway={points,lateral,shift,cam,status,readFeed,apply,opt,net,layout,stepOf,spread,spot,roads};               // handy in the browser console
 }

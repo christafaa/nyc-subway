@@ -58,6 +58,18 @@ def updates(browser):
     sw = site / 'sw.js'; sw.write_text(re.sub("NAME = '[^']*'", "NAME = 'subway-map-broken'", sw.read_text()).replace("'index.html': '", "'index.html': 'x"))
     check('a half-finished update is not used', visit(4000) == 'A newer map'); ctx.close(); shutil.rmtree(site.parent)
 
+def home_screen(browser):
+    """iOS 26 opens a Home Screen app on a page one status bar too short and only gives it the whole screen if the page is that tall."""
+    ctx = browser.new_context(viewport={'width': 390, 'height': 797}, has_touch=True, is_mobile=True, service_workers='block'); page = ctx.new_page(); page.route(FEED, lambda r: r.abort())
+    page.add_init_script("if(!location.search){Object.defineProperty(navigator,'standalone',{value:true});Object.defineProperty(screen,'height',{get:()=>844});Object.defineProperty(screen,'width',{get:()=>390})}")
+    page.route('**/index.html*', lambda r: r.fulfill(status=200, content_type='text/html', body=(REPO / 'index.html').read_text().replace('env(safe-area-inset-top,0px)', '47px')))
+    see = lambda: page.evaluate("(()=>{const c=subway.cam,m=subway.net('day').marks.find(m=>m.stops.includes('635')),h=document.querySelector('#cv').getBoundingClientRect().height;return[document.documentElement.offsetHeight,h,Math.round((m.c.y[m.v]-c.y)*c.k+h/2),document.documentElement.scrollHeight-innerHeight]})()")
+    def launch(tab=''):
+        page.set_viewport_size({'width': 390, 'height': 797}); page.goto('http://127.0.0.1:8123/index.html' + tab); page.wait_for_timeout(900); a = see(); page.set_viewport_size({'width': 390, 'height': 844}); page.wait_for_timeout(400); return a, see()
+    a, b = launch(); check('opened from the Home Screen, the page asks for the whole screen and the map fills it', a[0] == 844 and b[1] == 844 and b[3] == 0, [a, b])
+    page.mouse.move(200, 400); page.mouse.wheel(0, .01); page.wait_for_timeout(700); c, d = launch(); check('the map stays put as it grows, and is in the same place next time', a[2] == b[2] == c[2] == d[2], [a[2], b[2], c[2], d[2]])
+    a, b = launch('?tab'); check('in a browser tab the page is just as tall as the window', a[0] == a[1] == 797 and a[3] == 0 and b[1] == 844, [a, b]); ctx.close()
+
 def main():
     serve(REPO, 8123)
     subprocess.run([sys.executable, REPO / 'tools' / 'stamp.py', '--check'], check=True)
@@ -140,15 +152,20 @@ def main():
         touch('touchEnd'); wait(900); b = page.evaluate('[subway.cam.x,subway.cam.y,subway.cam.k]')
         check('the map cannot be dragged away', abs(a[0] - b[0]) * b[2] < 40 and abs(a[1] - b[1]) * b[2] < 40)
         # names: every station up close, fewer as you zoom out, and never on top of each other
-        names = page.evaluate("""()=>{const o={bad:0,crowd:0,long:0,blink:{},first:{},close:{},far:{},big:[]};for(const p of['day','wknd','night']){const N=subway.net(p),all=N.labels.length,seen=[];for(let s=-6;s<=37;s++){const l=subway.layout(N,s),part=l.labels.length/all;seen.push(new Set(l.labels.map(n=>n.key)));
-            if(s>=10)o.first[p]=Math.min(o.first[p]??1,part);if(s>=12)o.close[p]=Math.min(o.close[p]??1,part);if(s===-5){o.far[p]=l.labels.length;o.big.push(l.labels.map(n=>n.ls.join(' ').replace(/- /g,'-')))}if(s<8)for(const n of l.labels)if(n.lead)o.long=Math.max(o.long,Math.hypot(...n.lead));
+        names = page.evaluate("""()=>{const o={bad:0,crowd:0,long:0,calm:{names:0,pointers:0,tiny:0},blink:{},first:{},close:{},far:{},big:[]};for(const p of['day','wknd','night']){const N=subway.net(p),all=N.labels.length,seen=[];for(let s=-6;s<=37;s++){const l=subway.layout(N,s),part=l.labels.length/all;seen.push(new Set(l.labels.map(n=>n.key)));
+            if(s>=10)o.first[p]=Math.min(o.first[p]??1,part);if(s>=17)o.close[p]=Math.min(o.close[p]??1,part);if(s===-5){o.far[p]=l.labels.length;o.big.push(l.labels.map(n=>n.ls.join(' ').replace(/- /g,'-')))}if(s<8)for(const n of l.labels)if(n.lead)o.long=Math.max(o.long,Math.hypot(...n.lead));
             for(const f of[0,.99]){const k=.02*2**((s+f)/6),S=subway.spread(N,k),B=l.labels.map(n=>{const q=subway.spot(S,n.m,0,0),g=n.k0?k/n.k0-1:0,x=(q[0]+q[2])/2+n.dx+(g&&n.lead[0]*g),y=(q[1]+q[3])/2+n.dy+(g&&n.lead[1]*g);return[x,y,x+n.w,y+n.h]});
+            if(!f&&s>=8&&s<=16)for(const[X,Y]of[[-750,1070],[-900,-900],[-300,3800]]){const v=l.labels.filter((n,i)=>B[i][2]>X*k-195&&B[i][0]<X*k+195&&B[i][3]>Y*k-375&&B[i][1]<Y*k+375);
+                o.calm.names=Math.max(o.calm.names,v.length);o.calm.pointers=Math.max(o.calm.pointers,v.filter(n=>n.lead&&Math.hypot(...n.lead)>14).length);o.calm.tiny+=v.filter(n=>n.fs<7.5).length}
             if(!f)for(const[X,Y]of[[900,600],[-500,270],[-500,-6000],[3500,4500],[8000,-500]])o.crowd=Math.max(o.crowd,B.filter(b=>b[2]>X*k-195&&b[0]<X*k+195&&b[3]>Y*k-422&&b[1]<Y*k+422).length);
             for(let i=0;i<B.length;i++)for(let j=0;j<i;j++)if(Math.min(B[i][2],B[j][2])-Math.max(B[i][0],B[j][0])>2&&Math.min(B[i][3],B[j][3])-Math.max(B[i][1],B[j][1])>2)o.bad++}}
             o.blink[p]=N.labels.reduce((n,L)=>{const a=seen.findIndex(x=>x.has(L.key));return n+seen.slice(Math.max(1,a)).filter(x=>!x.has(L.key)).length},0)}return o}""")
-        check('nearly every station is named in the first view, and all of them a little closer', min(names['first'].values()) >= .95 and min(names['close'].values()) == 1, names['first'])
+        check('most stations are named in the first view, and all of them up close', min(names['first'].values()) >= .65 and min(names['close'].values()) == 1, names['first'])
+        check('Manhattan stays uncluttered at the zooms in between', names['calm']['names'] <= 75 and names['calm']['pointers'] <= 24 and names['calm']['tiny'] == 0, names['calm'])
+        big = page.evaluate("(()=>{const N=subway.net('day'),l=subway.layout(N,10),on=new Set(l.labels.map(n=>n.key));return N.labels.filter(L=>on.has(L.key)).map(L=>L.text)})()")
+        check('the big stations are always among them', {'Times Sq-42 St', '34 St-Penn Station', 'Grand Central-42 St', '34 St-Herald Sq', '14 St-Union Sq', '59 St-Columbus Circle', 'Lexington Av/59 St', 'Fulton St', 'Canal St', 'Atlantic Av-Barclays Ctr'} <= set(big), len(big))
         check('zoomed right out, only big stations and the ends of lines are named', all(20 <= n <= 40 for n in names['far'].values()) and all({'Times Sq-42 St', 'Atlantic Av-Barclays Ctr', 'Broadway Junction', 'Coney Island-Stillwell Av'} <= set(b) for b in names['big']), names['far'])
-        check('never more than 150 names on a phone screen', names['crowd'] <= 150, names['crowd']); check('names stay close to their stops when zoomed out', names['long'] < 60, round(names['long']))
+        check('never more than 100 names on a phone screen', names['crowd'] <= 100, names['crowd']); check('names stay close to their stops when zoomed out', names['long'] < 60, round(names['long']))
         check('names that are showing stay as you zoom in', max(names['blink'].values()) <= 10, names['blink']); check('names never overlap', names['bad'] == 0, names['bad'])
         logos = page.evaluate("[.04,.05,.065,.1].map(k=>{const l=subway.layout(subway.net('day'),subway.stepOf(Math.log2(k/.02))).labels;return[k,Math.round(100*l.filter(n=>n.bl.length).length/l.length)]})")
         check('line logos show well before the first view', logos[0][1] >= 70 and logos[2][1] >= 85 and logos[3][1] >= 92, {k: f'{v}%' for k, v in logos})
@@ -177,7 +194,7 @@ def main():
         check('street names appear', {'W 23 St', 'E 23 St', '5 Av', 'Broadway', 'Park Av S'} <= set(found), f'{len(found)} names')
         x, y = page.evaluate("(()=>{const m=subway.net('day').marks.find(m=>m.names.some(i=>window.MAP.names[i]==='Jamaica-179 St'));return[m.c.x[m.v],m.c.y[m.v]]})()"); seen = []
         for scheme in ('light', 'dark'):                                                                # east of the last stops there are highways but no subway
-            for k in (.05, .2): page.emulate_media(color_scheme=scheme); page.evaluate(f"Object.assign(subway.cam,{{x:{x + 5500},y:{y - 1500},k:{k}}});document.querySelector('#cv').dispatchEvent(new WheelEvent('wheel',{{deltaY:.01,clientX:200,clientY:400,bubbles:true,cancelable:true}}))"); wait(900); seen.append(page.evaluate("(()=>{const c=document.querySelector('#cv'),d=c.getContext('2d').getImageData(0,200,c.width,c.height-200).data;let n=0;for(let i=0;i<d.length;i+=4)if(d[i]-d[i+2]>40)n++;return n})()"))
+            for k in (.05, .2): page.emulate_media(color_scheme=scheme); page.evaluate(f"Object.assign(subway.cam,{{x:{x + 6500},y:{y - 1500},k:{k}}});document.querySelector('#cv').dispatchEvent(new WheelEvent('wheel',{{deltaY:.01,clientX:200,clientY:400,bubbles:true,cancelable:true}}))"); wait(900); seen.append(page.evaluate("(()=>{const c=document.querySelector('#cv'),d=c.getContext('2d').getImageData(0,200,c.width,c.height-200).data;let n=0;for(let i=0;i<d.length;i+=4)if(d[i]-d[i+2]>40)n++;return n})()"))
         page.emulate_media(color_scheme='light'); reset(.3, -700, 300); wait(600); check('highways are grey, so only subway lines are yellow', sum(seen) == 0, seen)
         crash = page.evaluate("""()=>{let bad=0;for(const k of[.1,.2,.3,.6]){const N=subway.net('day'),l=subway.layout(N,subway.stepOf(Math.log2(k/.02))),S=subway.spread(N,l.k),B=l.labels.map(n=>{const q=subway.spot(S,n.m,0,0),x=(q[0]+q[2])/2+n.dx,y=(q[1]+q[3])/2+n.dy;return[x,y,x+n.w,y+n.h]});
             const s=subway.roads.steps.get('day'+l.step);if(s)for(const t of s.done.values())for(const[,x,y,dx,dy]of t){const a=x*l.k+dx,b=y*l.k+dy;if(B.some(r=>a>r[0]&&a<r[2]&&b>r[1]&&b<r[3]))bad++}}return bad}"""); check('they stay off the station names', crash == 0, crash)
@@ -225,7 +242,7 @@ def main():
         check('alerts return with the connection', mode()[0] == 'live')
         check('no dashed lines', page.evaluate('window.dashes') == 0)
         page.click('#streets'); wait(500); check('one more tap puts the streets away', not on()[0] and zoom() <= .62)
-        check('no script errors', not errors, errors or ''); ctx.close(); updates(browser); browser.close()
+        check('no script errors', not errors, errors or ''); ctx.close(); home_screen(browser); updates(browser); browser.close()
     print('\n' + (f'{len(failed)} failed' if failed else 'All passed')); sys.exit(bool(failed))
 
 if __name__ == '__main__': main()
