@@ -52,7 +52,7 @@ Run `python3 tools/stamp.py` before pushing a change to the app. Phones look for
 
 ## The alerts relay
 
-The MTA asks that an app other people use gets its data from the app maker's own server, not straight from the MTA's. `relay/relay.js` is that server. It runs on a free Cloudflare account, fetches the alerts when the app asks, keeps the copy for 30 seconds, and passes it on unchanged. If the MTA stops answering, the copy is used for up to a minute, and then the app hides the alerts. The relay records errors, but not who asked.
+The MTA asks that an app other people use gets its data from the app maker's own server, not straight from the MTA's. `relay/relay.js` is that server. It runs on a free Cloudflare account, fetches the alerts when the app asks, keeps the copy for 30 seconds, and passes it on unchanged. If the MTA stops answering, the copy is used for up to a minute, and then the app hides the alerts. It looks again after 5, 10, 20 and 40 seconds and then once a minute, so an outage doesn't use up the 100,000 requests a day that the free account allows. The relay records errors, but not who asked.
 
 To change it, edit `relay/relay.js`, run `node relay/test_relay.mjs`, then `npx wrangler deploy` in `relay/`. The app finds it through `FEED` in `index.html`.
 

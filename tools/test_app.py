@@ -58,6 +58,24 @@ def updates(browser):
     sw = site / 'sw.js'; sw.write_text(re.sub("NAME = '[^']*'", "NAME = 'subway-map-broken'", sw.read_text()).replace("'index.html': '", "'index.html': 'x"))
     check('a half-finished update is not used', visit(4000) == 'A newer map'); ctx.close(); shutil.rmtree(site.parent)
 
+def retries(browser):
+    """Every look counts toward the relay's requests for the day, so an outage must not make an open app look much more often."""
+    def looks(answers, seconds):
+        """Opens the app, lets time pass 5 seconds at a time, and returns when it looked for alerts and what it showed in the end."""
+        ctx = browser.new_context(viewport={'width': 390, 'height': 844}, service_workers='block'); page = ctx.new_page(); now, at = [0], []
+        def answer(route):
+            at.append(now[0]); status = answers(now[0])
+            if status: route.fulfill(status=status, content_type='application/json', headers={'access-control-allow-origin': '*'}, body=json.dumps(feed([])))
+            else: route.abort()
+        page.route(FEED, answer); page.clock.install(); page.goto('http://127.0.0.1:8123/index.html'); page.wait_for_timeout(300)
+        while now[0] < seconds: now[0] += 5; page.clock.fast_forward(5000); page.wait_for_timeout(15)
+        page.wait_for_timeout(200); mode = page.evaluate('subway.status.mode'); ctx.close(); return at, mode
+    at, mode = looks(lambda t: 200, 600); check('an open app looks for alerts once a minute', len(at) == 11 and mode == 'live', len(at))
+    for name, status in (('the relay has no answer', 502), ('nothing comes back', 0)):
+        at, mode = looks(lambda t: status, 600); check(f'when {name}, it soon settles at once a minute too', len(at) <= 14 and at[-1] - at[-2] >= 55 and mode == 'off', at)
+    at, mode = looks(lambda t: 200 if t >= 12 else 0, 20); check('after a short drop in the signal the alerts are back within seconds', mode == 'live', at)
+    at, mode = looks(lambda t: 0 if 60 <= t < 600 else 200, 665); check('after a long outage they are back within a minute', mode == 'live', at)
+
 def home_screen(browser):
     """iOS 26 opens a Home Screen app on a page one status bar too short and only gives it the whole screen if the page is that tall."""
     ctx = browser.new_context(viewport={'width': 390, 'height': 797}, has_touch=True, is_mobile=True, service_workers='block'); page = ctx.new_page(); page.route(FEED, lambda r: r.abort())
@@ -242,7 +260,7 @@ def main():
         check('alerts return with the connection', mode()[0] == 'live')
         check('no dashed lines', page.evaluate('window.dashes') == 0)
         page.click('#streets'); wait(500); check('one more tap puts the streets away', not on()[0] and zoom() <= .62)
-        check('no script errors', not errors, errors or ''); ctx.close(); home_screen(browser); updates(browser); browser.close()
+        check('no script errors', not errors, errors or ''); ctx.close(); retries(browser); home_screen(browser); updates(browser); browser.close()
     print('\n' + (f'{len(failed)} failed' if failed else 'All passed')); sys.exit(bool(failed))
 
 if __name__ == '__main__': main()

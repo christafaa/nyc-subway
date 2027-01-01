@@ -662,7 +662,7 @@ function tapped(x,y){
   closeSheet()}
 
 /* ---------- alerts: the MTA's own, by way of the relay in relay/ ---------- */
-const FEED='https://nyc-subway-alerts.christafaa.workers.dev/alerts.json',EVERY=60000,OFFLINE_EVERY=5000;
+const FEED='https://nyc-subway-alerts.christafaa.workers.dev/alerts.json',EVERY=60000,RETRY=5000;
 const status={list:[],line:new Map(),at:0,mode:'wait',seen:null};        // mode: wait, live, example, off (no connection, alerts hidden)
 const kind=t=>/no scheduled service/i.test(t)?'off':/part\w*\W+suspend/i.test(t)?'part':/suspend/i.test(t)?'out':/delay|slow speed|cancel/i.test(t)?'delay':/station notice|special notice|information|boarding change|extra|transfer|schedule$/i.test(t)?'info':'change';
 const RANK={out:5,part:4,delay:3,change:2,off:1,info:0},SERIOUS=new Set(['out','part','delay']);
@@ -686,22 +686,25 @@ function apply(list,at,mode){
     if(status.seen){const a=now.find(a=>!status.seen.has(a.id.replace(/:\d+$/,''))&&(!opt.mine.length||Object.keys(a.lines).some(r=>opt.mine.includes(r))));if(a)toast(a)}
     status.seen=new Set([...(status.seen||[]),...now.map(a=>a.id.replace(/:\d+$/,''))])}
   Object.assign(status,{list:cur,raw:list,line,at,mode});dirty=true;drawBar();if(view)view()}
-let polling=false,lastTry=0,misses=0;
+let polling=false,lastTry=0,misses=0,wait=EVERY;                          // wait: how long after the last look the next one is due
 async function poll(){
   if(polling||document.hidden)return;polling=true;lastTry=Date.now();
   try{const ab=new AbortController(),t=setTimeout(()=>ab.abort(),20000);const r=await fetch(FEED,{cache:'no-cache',signal:ab.signal});if(!r.ok)throw Error(r.status);const j=await r.json();clearTimeout(t);
     apply(readFeed(j),Date.now()/1000,'live');                             // the time shown is when we looked, not when the MTA last changed its feed
-    misses=0;
-  }catch{misses++;
+    misses=0;wait=EVERY;
+  }catch{
+    // With no connection, look every 5 seconds: that never leaves the phone. Otherwise look again after 5, 10, 20 and 40 seconds and then once a minute, so an outage doesn't use up the relay's requests for the day
+    const away=navigator.onLine===false;misses=away?0:misses+1;wait=away?RETRY:Math.min(EVERY,RETRY*2**(misses-1));
     if(window.SAMPLE&&status.mode!=='live')apply(window.SAMPLE.list,window.SAMPLE.at,'example');
-    else if(navigator.onLine===false||status.mode!=='live'||misses>1)goOffline();
-    else setTimeout(poll,8000)}                                          // one failed check is not enough to hide the alerts
+    else if(away||status.mode!=='live'||misses>1)goOffline();
+    else{wait=EVERY;setTimeout(poll,8000)}}                              // one failed check is not enough to hide the alerts
   polling=false}
 function goOffline(){if(status.mode!=='off')apply([],0,'off')}
-setInterval(()=>{if(!document.hidden&&Date.now()-lastTry>=(status.mode==='off'?OFFLINE_EVERY:EVERY)-500&&status.mode!=='example')poll();tick()},5000);
-document.addEventListener('visibilitychange',()=>{if(!document.hidden){dirty=true;tick();if((status.mode==='off'||Date.now()-lastTry>20000)&&status.mode!=='example')poll()}});
-addEventListener('online',()=>{if(status.mode!=='example')poll()});
-addEventListener('offline',()=>{if(status.mode!=='example')goOffline()});
+setInterval(()=>{if(!document.hidden&&Date.now()-lastTry>=wait-500&&status.mode!=='example')poll();tick()},5000);
+const lookNow=()=>{if(status.mode==='off')misses=0;poll()};              // back after a break: start with the quick looks again
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){dirty=true;tick();if((status.mode==='off'||Date.now()-lastTry>20000)&&status.mode!=='example')lookNow()}});
+addEventListener('online',()=>{if(status.mode!=='example')lookNow()});
+addEventListener('offline',()=>{if(status.mode!=='example'){wait=RETRY;goOffline()}});
 let shownPer;function tick(){const p=period();if(p!==shownPer){shownPer=p;$('#per').textContent=PER[p];shown.clear();dirty=true;drawBar();warm();if(view)view()}}
 
 /* ---------- status bar ---------- */
